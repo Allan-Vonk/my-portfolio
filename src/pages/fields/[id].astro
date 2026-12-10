@@ -1,0 +1,31 @@
+---
+import { render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import Feed from '../../components/Feed.astro';
+import { loadSite } from '../../lib/site';
+import { groupByStatus, postsInField } from '../../lib/posts';
+
+export async function getStaticPaths() {
+  const { fields, counts } = await loadSite();
+  return fields.filter((f) => (counts.get(f.id) ?? 0) > 0).map((field) => ({ params: { id: field.id }, props: { field } }));
+}
+
+const { field } = Astro.props;
+const { posts, fieldsById, readTimes } = await loadSite();
+const grouped = groupByStatus(postsInField(posts, field.id));
+const { Content } = await render(field);
+---
+<Base title={field.data.name} description={`Posts in ${field.data.name}`}>
+  <div class="wrap">
+    <p class="back"><a href="/">← All posts</a></p>
+    <h1 style={`color:${field.data.color}`}>{field.data.name}</h1>
+    <div class="prose intro"><Content /></div>
+    <Feed posts={grouped} {fieldsById} {readTimes} />
+  </div>
+</Base>
+<style>
+  .wrap { max-width: 860px; margin: 0 auto; padding: 28px 24px 80px; }
+  .back { margin: 0 0 12px; font-size: 14px; }
+  h1 { margin: 0 0 12px; font-size: 32px; }
+  .intro { margin-bottom: 28px; color: var(--muted); }
+</style>

@@ -1,0 +1,16 @@
+---
+interface Props { type?: 'note' | 'tip' | 'warning' }
+const { type = 'note' } = Astro.props;
+const label = { note: 'Note', tip: 'Tip', warning: 'Warning' }[type];
+---
+<aside class={`callout ${type}`}>
+  <strong>{label}</strong>
+  <div><slot /></div>
+</aside>
+<style>
+  .callout { --c: var(--link); margin: 0 0 16px; padding: 10px 16px; border: 1px solid var(--border); border-left: 4px solid var(--c); border-radius: 6px; background: var(--bg2); }
+  .tip { --c: var(--active); }
+  .warning { --c: #d29922; }
+  strong { display: block; color: var(--c); font-size: 13px; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 2px; }
+  div :global(p:last-child) { margin-bottom: 0; }
+</style>

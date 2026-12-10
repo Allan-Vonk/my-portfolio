@@ -1,0 +1,37 @@
+---
+import type { MarkdownHeading } from 'astro';
+
+interface Props { headings: MarkdownHeading[] }
+const items = Astro.props.headings.filter((h) => h.depth === 2);
+---
+{items.length > 0 && (
+  <nav class="box toc" aria-label="On this page">
+    <h3>On this page</h3>
+    {items.map((h) => <a href={`#${h.slug}`}>{h.text}</a>)}
+  </nav>
+)}
+<style>
+  .box { background: var(--bg2); border: 1px solid var(--border); border-radius: 6px; padding: 16px; margin-bottom: 16px; font-size: 14px; }
+  h3 { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; }
+  a { display: block; color: var(--muted); padding: 3px 0 3px 10px; border-left: 2px solid transparent; }
+  a:hover { color: var(--heading); text-decoration: none; }
+  a.on { color: var(--heading); border-left-color: var(--active); }
+</style>
+<script>
+  const links = [...document.querySelectorAll<HTMLAnchorElement>('.toc a')];
+  const targets = links
+    .map((a) => document.getElementById(decodeURIComponent(a.hash.slice(1))))
+    .filter((el): el is HTMLElement => !!el);
+  if (links.length && 'IntersectionObserver' in window) {
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          if (!e.isIntersecting) continue;
+          for (const a of links) a.classList.toggle('on', a.hash === `#${e.target.id}`);
+        }
+      },
+      { rootMargin: '-72px 0px -70% 0px' },
+    );
+    targets.forEach((t) => io.observe(t));
+  }
+</script>

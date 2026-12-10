@@ -1,0 +1,91 @@
+---
+import { getCollection, render } from 'astro:content';
+import { Image } from 'astro:assets';
+import Base from '../../layouts/Base.astro';
+import Pill from '../../components/Pill.astro';
+import ProjectBox from '../../components/post/ProjectBox.astro';
+import LanguageBar from '../../components/post/LanguageBar.astro';
+import Toc from '../../components/post/Toc.astro';
+import Related from '../../components/post/Related.astro';
+import Gallery from '../../components/mdx/Gallery.astro';
+import Video from '../../components/mdx/Video.astro';
+import Callout from '../../components/mdx/Callout.astro';
+import { isPublished, related, readingTime, resolveFields } from '../../lib/posts';
+import { STATUS_LABELS, TYPE_LABELS } from '../../lib/types';
+
+export async function getStaticPaths() {
+  const posts = (await getCollection('posts')).filter((p) => isPublished(p, import.meta.env.PROD));
+  return posts.map((post) => ({ params: { slug: post.id }, props: { post, posts } }));
+}
+
+const { post, posts } = Astro.props;
+const fieldsById = new Map((await getCollection('fields')).map((f) => [f.id, f]));
+const fields = resolveFields(post, fieldsById);
+const d = post.data;
+const { Content, headings } = await render(post);
+const rel = related(post, posts);
+const date = d.date.toLocaleDateString('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+const minutes = readingTime(post.body ?? '');
+const statusColor = d.status === 'active' ? 'var(--active)' : 'var(--finished)';
+---
+<Base title={d.title} description={d.summary}>
+  <div class="hero" style={d.banner ? undefined : `background:linear-gradient(135deg, ${fields[0].data.color}55, #0d1117)`}>
+    {d.banner && <Image src={d.banner} alt="" widths={[800, 1600]} sizes="100vw" loading="eager" />}
+  </div>
+  <div class="wrap">
+    <div class="main">
+      <div class="crumb mono">Allan-Vonk / posts / {post.id}</div>
+      <h1>{d.title}</h1>
+      <p class="lede">{d.summary}</p>
+      <div class="meta">
+        <span class="status" style={`color:${statusColor};border-color:color-mix(in srgb, ${statusColor} 40%, transparent);background:color-mix(in srgb, ${statusColor} 10%, transparent)`}>{STATUS_LABELS[d.status]}</span>
+        <span>{TYPE_LABELS[d.type]}</span><span>·</span><span>{date}</span><span>·</span><span>{minutes} min read</span>
+        <span>
+          {fields.map((f) => <a class="fl" href={`/fields/${f.id}/`}><Pill kind="field" label={f.data.name} color={f.data.color} /></a>)}
+          {d.tags.map((t) => <Pill kind="tag" label={t} />)}
+        </span>
+      </div>
+      {(d.demo || d.source) && (
+        <div class="btns">
+          {d.demo && <a class="btn go" href={d.demo.href}>▶ {d.demo.label}</a>}
+          {d.source && <a class="btn" href={d.source}><span class="mono">⌥</span> View source</a>}
+        </div>
+      )}
+      <article class="prose">
+        <Content components={{ Gallery, Video, Callout }} />
+      </article>
+    </div>
+    <aside>
+      <div class="stick">
+        <ProjectBox status={d.status} type={d.type} role={d.role} period={d.period} stack={d.stack} />
+        {d.languages && <LanguageBar languages={d.languages} />}
+        <Toc headings={headings} />
+        <Related posts={rel} {fieldsById} />
+      </div>
+    </aside>
+  </div>
+</Base>
+<style>
+  .hero { position: relative; height: 340px; overflow: hidden; border-bottom: 1px solid var(--border); }
+  .hero :global(img) { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, transparent 40%, var(--bg)); }
+  .wrap { max-width: 1200px; margin: -120px auto 0; padding: 0 24px 80px; position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 32px; }
+  .crumb { font-size: 14px; color: var(--muted); margin-bottom: 6px; }
+  h1 { font-size: 40px; line-height: 1.2; margin: 0 0 10px; color: var(--heading); }
+  .lede { font-size: 19px; color: var(--muted); margin: 0 0 16px; }
+  .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 14px; color: var(--muted); margin-bottom: 22px; }
+  .status { display: inline-flex; align-items: center; font-size: 13px; font-weight: 600; padding: 2px 10px; border-radius: 999px; border: 1px solid; }
+  .fl:hover { text-decoration: none; }
+  .btns { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 28px; }
+  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 6px 16px; border-radius: 6px; font-size: 14px; font-weight: 600; border: 1px solid var(--border); background: #21262d; color: var(--heading); }
+  .btn:hover { text-decoration: none; filter: brightness(1.15); }
+  .btn.go { background: #238636; border-color: #2ea043; color: #fff; }
+  article { border-top: 1px solid var(--border); padding-top: 8px; }
+  .stick { position: sticky; top: 72px; }
+  @media (max-width: 900px) {
+    .wrap { grid-template-columns: 1fr; }
+    .hero { height: 220px; }
+    h1 { font-size: 30px; }
+    .stick { position: static; }
+  }
+</style>

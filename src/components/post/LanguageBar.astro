@@ -1,0 +1,24 @@
+---
+import { languageColor } from '../../lib/languages';
+
+interface Props { languages: Record<string, number> }
+const { languages } = Astro.props;
+const entries = Object.entries(languages);
+const total = entries.reduce((s, [, n]) => s + n, 0) || 1;
+const rows = entries.map(([name, n]) => ({ name, pct: Math.round((n / total) * 100), share: (n / total) * 100, color: languageColor(name) }));
+---
+<div class="box">
+  <h3>Languages</h3>
+  <div class="lang" aria-hidden="true">
+    {rows.map((r) => <span style={`width:${r.share}%;background:${r.color}`}></span>)}
+  </div>
+  <span class="legend">
+    {rows.map((r) => <span class="item"><span style={`color:${r.color}`}>●</span> {r.name} {r.pct}%</span>)}
+  </span>
+</div>
+<style>
+  .box { background: var(--bg2); border: 1px solid var(--border); border-radius: 6px; padding: 16px; margin-bottom: 16px; font-size: 14px; }
+  h3 { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; }
+  .lang { height: 8px; border-radius: 4px; overflow: hidden; display: flex; margin: 4px 0 8px; }
+  .legend { font-size: 13px; display: flex; flex-wrap: wrap; gap: 2px 14px; }
+</style>

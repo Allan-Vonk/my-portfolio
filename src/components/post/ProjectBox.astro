@@ -1,0 +1,24 @@
+---
+import { STATUS_LABELS, TYPE_LABELS, type Status, type PostType } from '../../lib/types';
+
+interface Props { status: Status; type: PostType; role?: string; period?: string; stack?: string[] }
+const { status, type, role, period, stack } = Astro.props;
+const color = status === 'active' ? 'var(--active)' : 'var(--finished)';
+---
+<div class="box">
+  <h3>Project</h3>
+  <dl>
+    <dt>Status</dt><dd style={`color:${color}`}>{STATUS_LABELS[status]}</dd>
+    <dt>Type</dt><dd>{TYPE_LABELS[type]}</dd>
+    {role && <><dt>Role</dt><dd>{role}</dd></>}
+    {period && <><dt>Period</dt><dd>{period}</dd></>}
+    {stack && stack.length > 0 && <><dt>Stack</dt><dd>{stack.join(', ')}</dd></>}
+  </dl>
+</div>
+<style>
+  .box { background: var(--bg2); border: 1px solid var(--border); border-radius: 6px; padding: 16px; margin-bottom: 16px; font-size: 14px; }
+  h3 { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; }
+  dl { margin: 0; display: grid; grid-template-columns: 90px 1fr; gap: 6px 10px; }
+  dt { color: var(--muted); }
+  dd { margin: 0; color: var(--heading); }
+</style>

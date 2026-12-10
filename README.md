@@ -1,34 +1,52 @@
-# Allan Vonk's Portfolio
+# Allan Vonk's portfolio
 
-Welcome to my personal portfolio website, showcasing my projects and skills as a software developer and game developer.
+Source for https://allanvonk.nl. An [Astro](https://astro.build) site (Markdown/MDX content, plain CSS) deployed to GitHub Pages by `.github/workflows/deploy.yml` on every push to `main`.
 
-## Live Site
+## Develop
 
-You can view the live site at: [Allan Vonk's Portfolio](https://AllanVonk.nl)
+```sh
+npm install
+npm run dev        # local dev server
+npm run check      # pre-commit sanity: astro build + tests
+npm run preview    # serve the production build
+```
 
-## Technologies Used
+## How to add a post
 
-- HTML5
-- CSS3
-- JavaScript
-- Font Awesome for icons
+Create `src/content/posts/<slug>.mdx` (the filename is the URL: `/posts/<slug>/`). Put its images in `src/content/posts/<slug>/` and reference them relatively (e.g. `banner: ./<slug>/banner.png`). Frontmatter is validated by the schema in `src/lib/schema.ts`:
 
-## Projects Featured
+```yaml
+title: Planet generation with marching cubes   # required
+summary: How an octree got me from 4 FPS…      # required, one line (card + lede)
+status: active | finished                      # required
+fields: [game-dev, embedded]                   # required, ≥1, must exist in fields config; first = primary
+tags: [gpu, procedural]                        # optional, free text
+type: personal | work | school | game-jam      # required
+date: 2026-11-02                               # required; sort key (newest first within each status)
+banner: ./planet-generation/banner.png         # optional; fallback = gradient in primary field colour
+role: Solo developer                           # optional (sidebar)
+period: 2024 – now                             # optional (sidebar)
+stack: [Unity, C#, HLSL, Compute shaders]      # optional (sidebar)
+languages: { C#: 78, HLSL: 22 }                # optional; first = card's main language; drives the Languages bar
+demo: { label: Play in browser, href: /play/spaciez/ }   # optional
+source: https://github.com/Allan-Vonk/Planet-Generation   # optional
+draft: false                                   # optional; drafts excluded from production build
+```
 
-- **Planet Generation**: A world generation project using the Marching Cube algorithm.
-- **SpaceZ**: A zombie game created during an international game jam.
-- **Autonomous Greenhouse**: An autonomous system for monitoring environmental conditions.
-- **Zitu Island**: A collaborative puzzle game with unique room designs.
+In MDX you can use `<Gallery>`, `<Video id="…" />` and `<Callout>`; plain Markdown images and code fences also work.
 
+Note: the existing posts have approximate `date` values marked with a `# TODO: confirm` comment. Replace them with the real dates and remove the marker. `role`, `period` and `languages` are left out until confirmed.
 
-## Roadmap
+## How to add a field
 
-Check out my project roadmap [here](roadmap.md) to see what I'm working on and what's coming next!
+Add `src/content/fields/<id>.md` with frontmatter `name`, `color`, `order`; the body is the intro shown on `/fields/<id>/`. A field with no published posts stays hidden until a post uses it.
 
-## Contact
+## CV button
 
-Feel free to reach out to me on [LinkedIn](https://www.linkedin.com/in/allan-vonk-07042022b/) or check out my other projects on [GitHub](https://github.com/Allan-Vonk).
+Set `cvUrl` in `src/config.ts`. The button is hidden while it is empty.
 
----
+## Go-live checklist
 
-© 2024 Allan Vonk
+1. Switch *Settings → Pages → Source* to *GitHub Actions*. Pages keeps serving the last published version until a new deployment lands, so the live site stays up.
+2. Merge `redesign/astro` into `main`. The workflow builds and deploys.
+3. Check that https://allanvonk.nl, a post page, `/play/spaciez/` and an old `/pages/*.html` redirect all work. If anything is wrong, revert the merge and re-run the workflow.

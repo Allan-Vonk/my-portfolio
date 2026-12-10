@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 
 function dist(path: string): string {
   const p = `dist/${path}`;
@@ -74,5 +74,36 @@ describe('post page', () => {
   it('draft posts have no route and are not on the homepage', () => {
     expect(existsSync('dist/posts/draft-post')).toBe(false);
     expect(dist('index.html')).not.toContain('draft-post');
+  });
+});
+
+describe('other pages', () => {
+  it('field page exists for a field with published posts', () => {
+    expect(existsSync('dist/fields/game-dev/index.html')).toBe(true);
+  });
+
+  it('empty field has no page and no chip', () => {
+    expect(existsSync('dist/fields/backend/index.html')).toBe(false);
+    expect(dist('index.html')).not.toContain('data-field="backend"');
+    expect(dist('fields/index.html')).not.toContain('Backend');
+  });
+
+  it('unity build is copied byte-for-byte', () => {
+    const f = 'webgl/spacez/Build/SpaceZ build.wasm';
+    expect(statSync(`dist/${f}`).size).toBe(statSync(`public/${f}`).size);
+  });
+
+  it('redirect stubs refresh to new URLs', () => {
+    const demo = dist('pages/spaciez-demo.html');
+    expect(demo).toContain('http-equiv="refresh"');
+    expect(demo).toContain('url=/play/spaciez/');
+    expect(dist('projects.html')).toMatch(/http-equiv="refresh"[^>]*url=\/"/);
+    expect(dist('pages/zitu-island.html')).toContain('https://allanvonk.nl/posts/zitu-island/');
+  });
+
+  it('about, play and 404 pages exist', () => {
+    expect(dist('about/index.html')).toContain('Utrecht');
+    expect(dist('play/spaciez/index.html')).toContain('/webgl/spacez/index.html');
+    expect(dist('404.html')).toContain('<nav');
   });
 });

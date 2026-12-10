@@ -1,0 +1,38 @@
+---
+import Base from '../../layouts/Base.astro';
+import { loadSite } from '../../lib/site';
+
+const { fields, counts } = await loadSite();
+const cards = fields
+  .filter((f) => (counts.get(f.id) ?? 0) > 0)
+  .sort((a, b) => a.data.order - b.data.order)
+  .map((f) => ({
+    f,
+    count: counts.get(f.id) ?? 0,
+    intro: (f.body ?? '').trim().split(/\n\s*\n/)[0],
+  }));
+---
+<Base title="Fields" description="Areas I work in.">
+  <div class="wrap">
+    <h1>Fields</h1>
+    <div class="grid">
+      {cards.map(({ f, count, intro }) => (
+        <a class="card" href={`/fields/${f.id}/`} style={`--c:${f.data.color}`}>
+          <h2>{f.data.name}</h2>
+          <p>{intro}</p>
+          <span class="n">{count} {count === 1 ? 'post' : 'posts'}</span>
+        </a>
+      ))}
+    </div>
+  </div>
+</Base>
+<style>
+  .wrap { max-width: 1000px; margin: 0 auto; padding: 28px 24px 80px; }
+  h1 { margin: 0 0 20px; font-size: 32px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+  .card { display: block; background: var(--bg2); border: 1px solid var(--border); border-left: 4px solid var(--c); border-radius: 8px; padding: 16px 18px; color: var(--text); }
+  .card:hover { text-decoration: none; border-color: var(--c); }
+  h2 { margin: 0 0 8px; font-size: 20px; color: var(--c); }
+  p { margin: 0 0 12px; color: var(--muted); }
+  .n { font-size: 12px; color: var(--muted); }
+</style>

@@ -1,0 +1,26 @@
+---
+title: Autonomous Greenhouse
+summary: An autonomous greenhouse system designed to operate with minimal user input, with a dashboard for monitoring the system's status and environmental conditions.
+status: finished
+type: school
+fields: [hardware, embedded]
+tags: [iot, mqtt]
+date: 2024-04-01 # TODO: confirm
+banner: ./autonomous-greenhouse/Poster2.webp
+stack: [Raspberry Pi, Arduino, Node-RED, C++, UART, MQTT, SSH tunneling, Ultrasonic sensors]
+---
+An autonomous greenhouse system designed to operate with minimal user input. It features a dashboard for monitoring the system's status and environmental conditions.
+
+## What I built
+
+- SSH tunneling to access the system on the network without port forwarding
+- UART and MQTT forwarding for access to sensor data, written in Python and automatically run on startup with services on the Raspberry Pi
+- My own library for the ultrasonic distance sensor, written in C++, enabling features like I2C address changing
+
+## Challenges
+
+I had difficulties ensuring that the systemctl services ran reliably, which led me to explore Docker and Docker Compose in greater depth to find effective solutions.
+
+## What's next
+
+If I were to enhance the project further, I would run all the services using Docker and Docker Compose instead of systemctl. I would also like to add more system monitoring, such as cameras and air control systems.

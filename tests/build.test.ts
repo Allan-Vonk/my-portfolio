@@ -58,8 +58,8 @@ describe('homepage', () => {
 
 describe('post page', () => {
   it('renders breadcrumb, status, sidebar and TOC', () => {
-    const html = dist('posts/test-post/index.html');
-    expect(html).toContain('Allan-Vonk / posts / test-post');
+    const html = dist('posts/planet-generation/index.html');
+    expect(html).toContain('Allan-Vonk / posts / planet-generation');
     expect(html).toContain('● Active');
     expect(html).toMatch(/<aside[\s\S]*Project/);
     const ids = [...html.matchAll(/<h2 id="([^"]+)"/g)].map((m) => m[1]);
@@ -68,12 +68,12 @@ describe('post page', () => {
   });
 
   it('links field pills to field pages', () => {
-    expect(dist('posts/test-post/index.html')).toContain('href="/fields/game-dev/"');
+    expect(dist('posts/planet-generation/index.html')).toContain('href="/fields/game-dev/"');
   });
 
   it('draft posts have no route and are not on the homepage', () => {
-    expect(existsSync('dist/posts/draft-post')).toBe(false);
-    expect(dist('index.html')).not.toContain('draft-post');
+    expect(existsSync('dist/posts/sensiks-media-platform')).toBe(false);
+    expect(dist('index.html')).not.toContain('sensiks-media-platform');
   });
 });
 

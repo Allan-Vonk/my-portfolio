@@ -1,0 +1,40 @@
+---
+title: Planet Generation
+summary: A world generation project harnessing the Marching Cubes algorithm in combination with an octree to create a performant, real-sized planet with high fidelity near the player.
+status: active
+type: personal
+fields: [game-dev]
+tags: [gpu, procedural]
+date: 2024-06-01 # TODO: confirm
+banner: ./planet-generation/Marching_cubes_with_shader.png
+stack: [C#, Unity, HLSL, Compute Shaders]
+source: https://github.com/Allan-Vonk/Planet-Generation
+---
+import basic from './planet-generation/Marching_cubes_basic.png';
+import smoothed from './planet-generation/Marching_cubes_Smoothed.png';
+import caves from './planet-generation/Marching_cubes_with_caves.png';
+
+A world generation project using the Marching Cubes algorithm and an octree to create a high-detail planet while maintaining performance. The marching cubes run on different tasks to prevent blocking the application. I am currently working on offloading the algorithm to the GPU with a compute shader.
+
+<Gallery images={[
+  { src: basic, alt: 'Marching cubes terrain without smoothing' },
+  { src: smoothed, alt: 'Marching cubes terrain with smoothed normals' },
+  { src: caves, alt: 'Marching cubes terrain with caves carved into it' },
+]} />
+
+<Video id="NJJHR6jebPo" title="Planet generation flythrough" />
+
+## What I built
+
+- Marching Cubes with an octree for high detail and performance
+- Generation that runs on separate tasks so it never blocks the application
+- An editor feature to preview the planet with saved settings
+- GPU offloading with compute shaders (in progress)
+
+## Challenges
+
+I started from scratch with terrain meshing algorithms, experimented with voxel terrain, and pivoted to an octree for better performance and more 3D possibilities.
+
+## What's next
+
+I plan to rewrite the project in Unreal for better code performance and more GPU utilization.

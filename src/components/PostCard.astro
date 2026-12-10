@@ -1,0 +1,63 @@
+---
+import { Image } from 'astro:assets';
+import type { CollectionEntry } from 'astro:content';
+import Pill from './Pill.astro';
+import { STATUS_LABELS, TYPE_LABELS } from '../lib/types';
+import { languageColor } from '../lib/languages';
+import { resolveFields } from '../lib/posts';
+
+interface Props {
+  post: CollectionEntry<'posts'>;
+  fieldsById: Map<string, CollectionEntry<'fields'>>;
+  readMinutes: number;
+}
+const { post, fieldsById, readMinutes } = Astro.props;
+const d = post.data;
+const fields = resolveFields(post, fieldsById);
+const primary = fields[0];
+const langs = Object.keys(d.languages ?? {});
+const date = d.date.toLocaleDateString('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+const edge = d.status === 'active' ? 'var(--active)' : 'var(--finished)';
+---
+<a class="pc" href={`/posts/${post.id}/`} data-fields={fields.map((f) => f.id).join(' ')} style={`--fc:${edge}`}>
+  <div class="bn" style={d.banner ? undefined : `background:linear-gradient(135deg, ${primary.data.color}55, #0d1117)`}>
+    {d.banner && <Image src={d.banner} alt="" widths={[600, 1200]} sizes="(max-width: 900px) 100vw, 880px" />}
+  </div>
+  <div class="in">
+    <span class="name">{post.id}</span><Pill kind="type" label={TYPE_LABELS[d.type]} />
+    <p>{d.summary}</p>
+    {fields.map((f) => <Pill kind="field" label={f.data.name} color={f.data.color} />)}
+    {d.tags.map((t) => <Pill kind="tag" label={t} />)}
+    <div class="meta">
+      <span class="st" style={`color:${edge}`}>{STATUS_LABELS[d.status]}</span>
+      {langs.map((l) => <span><span class="dot" style={`background:${languageColor(l)}`}></span>{l}</span>)}
+      {d.demo && <span>▶ {d.demo.label}</span>}
+      <span>{date}</span>
+      <span>{readMinutes} min read</span>
+    </div>
+  </div>
+</a>
+<style>
+  .pc { display: block; color: var(--text); background: var(--bg2); border: 1px solid var(--border); border-left: 4px solid var(--fc); border-radius: 8px; overflow: hidden; margin-bottom: 14px; transition: border-color .2s, transform .2s, box-shadow .2s; }
+  .pc:hover { text-decoration: none; }
+  .pc.hide { display: none !important; }
+  .bn { height: 56px; overflow: hidden; border-bottom: 1px solid var(--border); transition: height .4s ease; }
+  .bn :global(img) { width: 100%; height: 260px; object-fit: cover; object-position: center 40%; display: block; filter: saturate(.55) brightness(.7); transition: filter .4s; }
+  .pc:hover, .pc:focus-visible { border-color: var(--fc); box-shadow: 0 0 0 1px var(--fc), 0 12px 30px -16px var(--fc); transform: translateY(-2px); }
+  .pc:hover .bn, .pc:focus-visible .bn { height: 220px; }
+  .pc:hover .bn :global(img), .pc:focus-visible .bn :global(img) { filter: none; }
+  .in { padding: 14px 18px; }
+  .name { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; color: var(--link); font-weight: 600; font-size: 16px; }
+  p { margin: 6px 0 8px; color: var(--muted); }
+  .meta { font-size: 13px; color: var(--muted); margin-top: 10px; display: flex; gap: 6px 14px; flex-wrap: wrap; align-items: center; }
+  .st { font-weight: 600; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: -1px; margin-right: 5px; }
+  @media (hover: none) {
+    .bn { height: 120px; }
+    .bn :global(img) { filter: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pc, .bn, .bn :global(img) { transition: none; }
+    .pc:hover, .pc:focus-visible { transform: none; }
+  }
+</style>

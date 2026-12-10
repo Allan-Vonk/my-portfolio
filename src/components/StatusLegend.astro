@@ -1,0 +1,17 @@
+---
+import { STATUS_LABELS } from '../lib/types';
+---
+<div class="box side">
+  <h3>Status</h3>
+  <div class="legend">
+    <span><b style="background:var(--active)"></b>{STATUS_LABELS.active.slice(2)}</span>
+    <span><b style="background:var(--finished)"></b>{STATUS_LABELS.finished.slice(2)}</span>
+  </div>
+</div>
+<style>
+  .box { background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 16px; }
+  .side { padding: 16px 18px; }
+  h3 { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; }
+  .legend { font-size: 13px; color: var(--muted); display: flex; gap: 14px; }
+  b { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+</style>

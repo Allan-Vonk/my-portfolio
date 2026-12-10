@@ -1,0 +1,11 @@
+---
+interface Props { kind: 'field' | 'tag' | 'type'; label: string; color?: string }
+const { kind, label, color } = Astro.props;
+---
+<span class={`pill ${kind}`} style={kind === 'field' && color ? `--c:${color}` : undefined}>{label}</span>
+<style>
+  .pill { display: inline-block; font-size: 12px; padding: 1px 9px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
+  .type { padding: 0 8px; margin-left: 8px; vertical-align: 2px; }
+  .tag { margin-right: 4px; }
+  .field { color: var(--c); border-color: color-mix(in srgb, var(--c) 40%, transparent); background: color-mix(in srgb, var(--c) 12%, transparent); margin-right: 4px; }
+</style>

@@ -1,6 +1,32 @@
 ---
+import { getCollection } from 'astro:content';
 import Base from '../layouts/Base.astro';
+import ProfileCard from '../components/ProfileCard.astro';
+import FieldChips from '../components/FieldChips.astro';
+import StatusLegend from '../components/StatusLegend.astro';
+import Feed from '../components/Feed.astro';
+import { isPublished, groupByStatus, fieldCounts, readingTime, resolveFields } from '../lib/posts';
+
+const posts = (await getCollection('posts')).filter((p) => isPublished(p, import.meta.env.PROD));
+const fields = await getCollection('fields');
+const fieldsById = new Map(fields.map((f) => [f.id, f]));
+for (const p of posts) resolveFields(p, fieldsById);
+const counts = fieldCounts(posts);
+const chipData = fields.map((entry) => ({ entry, count: counts.get(entry.id) ?? 0 }));
+const readTimes = new Map(posts.map((p) => [p.id, readingTime(p.body ?? '')]));
+const grouped = groupByStatus(posts);
 ---
 <Base title="Allan Vonk">
-  <p>Placeholder, replaced in Task 4.</p>
+  <div class="wrap">
+    <aside>
+      <ProfileCard />
+      <FieldChips fields={chipData} />
+      <StatusLegend />
+    </aside>
+    <Feed posts={grouped} {fieldsById} {readTimes} />
+  </div>
 </Base>
+<style>
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 28px 24px 80px; display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 28px; }
+  @media (max-width: 900px) { .wrap { grid-template-columns: 1fr; } }
+</style>

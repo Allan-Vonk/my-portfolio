@@ -56,3 +56,14 @@ export function readingTime(body: string): number {
 export function primaryField(post: WithFields): string {
   return post.data.fields[0].id;
 }
+
+export function resolveFields<F extends { id: string }>(
+  post: { id: string; data: { fields: { id: string }[] } },
+  fieldsById: Map<string, F>,
+): F[] {
+  return post.data.fields.map((r) => {
+    const f = fieldsById.get(r.id);
+    if (!f) throw new Error(`Post "${post.id}" references unknown field "${r.id}"`);
+    return f;
+  });
+}

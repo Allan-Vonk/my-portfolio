@@ -1,0 +1,30 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import PostCard from './PostCard.astro';
+import { STATUS_LABELS } from '../lib/types';
+interface Props {
+  posts: { active: CollectionEntry<'posts'>[]; finished: CollectionEntry<'posts'>[] };
+  fieldsById: Map<string, CollectionEntry<'fields'>>;
+  readTimes: Map<string, number>;
+}
+const { posts, fieldsById, readTimes } = Astro.props;
+const groups = (['active', 'finished'] as const).filter((s) => posts[s].length > 0);
+---
+<div id="feed">
+  {groups.map((s) => (
+    <section class="group" data-status={s}>
+      <div class="sec">
+        <h2 style={`color:var(--${s})`}>{STATUS_LABELS[s]}</h2><span class="n">{posts[s].length}</span><span class="ln"></span>
+      </div>
+      {posts[s].map((p) => <PostCard post={p} fieldsById={fieldsById} readMinutes={readTimes.get(p.id) ?? 1} />)}
+    </section>
+  ))}
+</div>
+<style>
+  .group { margin-bottom: 28px; }
+  .group.hide { display: none; }
+  .sec { display: flex; align-items: baseline; gap: 10px; margin: 4px 0 12px; }
+  h2 { font-size: 16px; margin: 0; }
+  .n { font-size: 12px; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 0 8px; }
+  .ln { flex: 1; height: 1px; background: var(--border); }
+</style>

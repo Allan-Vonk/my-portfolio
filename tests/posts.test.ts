@@ -77,3 +77,17 @@ describe('posts helpers', () => {
     expect(languageColor('Cobol')).toBe('#8b949e');
   });
 });
+
+import { resolveFields } from '../src/lib/posts';
+describe('resolveFields', () => {
+  const f = (id: string) => ({ id, data: { name: id } }) as any;
+  it('maps references to entries in order', () => {
+    const m = new Map([['a', f('a')], ['b', f('b')]]);
+    const post = { id: 'p', data: { fields: [{ id: 'b' }, { id: 'a' }] } } as any;
+    expect(resolveFields(post, m).map((x) => x.id)).toEqual(['b', 'a']);
+  });
+  it('throws on unknown field', () => {
+    const post = { id: 'p', data: { fields: [{ id: 'gamedev' }] } } as any;
+    expect(() => resolveFields(post, new Map())).toThrow('Post "p" references unknown field "gamedev"');
+  });
+});

@@ -43,9 +43,14 @@ const edge = d.status === 'active' ? 'var(--active)' : 'var(--finished)';
   .pc.hide { display: none !important; }
   .bn { height: 56px; overflow: hidden; border-bottom: 1px solid var(--border); transition: height .4s ease; }
   .bn :global(img) { width: 100%; height: 260px; object-fit: cover; object-position: center 40%; display: block; filter: saturate(.55) brightness(.7); transition: filter .4s; }
-  .pc:hover, .pc:focus-visible { border-color: var(--fc); box-shadow: 0 0 0 1px var(--fc), 0 12px 30px -16px var(--fc); transform: translateY(-2px); }
-  .pc:hover .bn, .pc:focus-visible .bn { height: 220px; }
-  .pc:hover .bn :global(img), .pc:focus-visible .bn :global(img) { filter: none; }
+  .pc:focus-visible { border-color: var(--fc); box-shadow: 0 0 0 1px var(--fc), 0 12px 30px -16px var(--fc); transform: translateY(-2px); }
+  .pc:focus-visible .bn { height: 220px; }
+  .pc:focus-visible .bn :global(img) { filter: none; }
+  @media (hover: hover) {
+    .pc:hover { border-color: var(--fc); box-shadow: 0 0 0 1px var(--fc), 0 12px 30px -16px var(--fc); transform: translateY(-2px); }
+    .pc:hover .bn { height: 220px; }
+    .pc:hover .bn :global(img) { filter: none; }
+  }
   .in { padding: 14px 18px; }
   .name { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; color: var(--link); font-weight: 600; font-size: 16px; }
   p { margin: 6px 0 8px; color: var(--muted); }

@@ -51,6 +51,7 @@ describe('homepage', () => {
     const css = allCss();
     expect(css).toContain(':focus-visible');
     expect(css).toMatch(/\(hover:\s*none\)/);
+    expect(css).toMatch(/\(hover:\s*hover\)/);
     expect(css).toContain('prefers-reduced-motion');
   });
 });

@@ -5,20 +5,25 @@ status: finished
 type: personal
 fields: [game-dev, graphics]
 tags: [shaders, water, physics]
-date: 2023-10-19
-period: Jul 2022 – Oct 2023
-stack: [Unity 2021.3, Shader Graph, C#]
+date: 2024-03-24
+banner: ./gerstner-water/gerstner-banner.jpg
+period: Jul 2022 – Mar 2024
+stack: [Unity 2021.3, URP, Shader Graph, C#]
 draft: false
 ---
 
-{/* VISUALS STILL NEEDED: see .superpowers/posts/report-gerstner-water.md */}
-
 This is a side project where I wanted to understand how ocean water is faked in real time. Instead of animating a flat texture, the water mesh itself moves: every vertex is pushed around by a sum of Gerstner waves, computed in the vertex stage of a Shader Graph. I built the whole thing out of subgraphs so each piece of the maths is a node I can read.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="/media/gerstner-still.webp" />
+  <img src="/media/gerstner-loop.webp" width="800" height="450" loading="lazy" alt="Looping clip of teal waves rolling past a small fishing boat under a blue sky" />
+</picture>
 
 ## What I built
 
 - `GerstnerShader`, the water shader, with four waves summed per vertex
 - Subgraphs for each step: `Frequency`, `Theta`, `GerstnerWave` and `GerstnerDisplacement`
+- `Water`, a later version (March 2024) that uses the same wave subgraph and adds shallow-water colour and foam. This is the one in the images here
 - A depth-based value from scene depth (water thickness behind the surface) feeding the base colour
 - `Buoyancy.cs`, a first attempt at a floating boat, and `Cliper.cs`, a small helper that keeps a mesh at a set height below the camera
 
@@ -54,6 +59,9 @@ with `A` the amplitude. The `1 / tanh(k · depth)` factor makes the horizontal m
 
 The graph's default properties are gravity 9, depth 10, amplitude 1 and a direction of (0.1, 0, 0.1) for every wave. With those a wave has a wavelength of about 44 units (2π / 0.14). In practice the point of having four waves is to give them different directions, so they cross each other, and different time scales so the pattern never repeats visibly.
 
+![Wireframe of the water mesh from above, with grid lines bunched together and stretched apart where the waves displace the vertices](./gerstner-water/gerstner-wireframe.jpg)
+*The mesh started as an even grid. The bunching is the horizontal part of the waves.*
+
 ## Buoyancy
 
 `Buoyancy.cs` is the weaker half. In `FixedUpdate` it raycasts down from a hit point onto a water plane. If it hits, it estimates the submerged volume from the mesh collider's bounds and applies Archimedes' force:
@@ -64,6 +72,9 @@ rb.AddForce(buoyancy * Vector3.up);
 ```
 
 The volume is a rough box (bounds width × height × depth below the plane), not the real mesh volume, and the water height is just the flat plane's Y position.
+
+![A low-poly fishing boat sitting level while the waves around it rise and fall, leaving part of its keel out of the water](./gerstner-water/gerstner-boat.jpg)
+*The problem in one picture: the boat stays level while the water moves underneath it.*
 
 This means the boat floats on a flat surface and does not follow the waves. The shader moves vertices on the GPU, and the C# never sees that. Doing it properly means evaluating the same four-wave function on the CPU at the boat's position, with the same parameters and time, and using the result as the water height. The formulas above are simple enough that this is feasible. I never wired that part up.
 

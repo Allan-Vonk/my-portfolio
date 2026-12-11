@@ -1,0 +1,74 @@
+---
+title: Gerstner Water
+summary: 'A small Unity experiment in stylised ocean water: four summed Gerstner waves with a finite-depth dispersion relation, built node by node in Shader Graph, plus a first attempt at making a boat float on it.'
+status: finished
+type: personal
+fields: [game-dev, graphics]
+tags: [shaders, water, physics]
+date: 2023-10-19
+period: Jul 2022 – Oct 2023
+stack: [Unity 2021.3, Shader Graph, C#]
+draft: false
+---
+
+{/* VISUALS STILL NEEDED: see .superpowers/posts/report-gerstner-water.md */}
+
+This is a side project where I wanted to understand how ocean water is faked in real time. Instead of animating a flat texture, the water mesh itself moves: every vertex is pushed around by a sum of Gerstner waves, computed in the vertex stage of a Shader Graph. I built the whole thing out of subgraphs so each piece of the maths is a node I can read.
+
+## What I built
+
+- `GerstnerShader`, the water shader, with four waves summed per vertex
+- Subgraphs for each step: `Frequency`, `Theta`, `GerstnerWave` and `GerstnerDisplacement`
+- A depth-based value from scene depth (water thickness behind the surface) feeding the base colour
+- `Buoyancy.cs`, a first attempt at a floating boat, and `Cliper.cs`, a small helper that keeps a mesh at a set height below the camera
+
+## How the waves work
+
+A plain sine wave only moves vertices up and down, which gives rounded, symmetrical bumps. A Gerstner wave also moves each vertex horizontally, so points bunch up under the crest and spread out in the trough. The result has the sharp crests and flat troughs of real water.
+
+Each wave has a direction vector `D`. Its length is the wavenumber `k = |D|`, so the direction and wavelength come from one vector. The `Frequency` subgraph turns that into an angular frequency using the finite-depth dispersion relation:
+
+```
+ω = sqrt( g · k · tanh(k · depth) )
+```
+
+I wired that as nodes: `Length(D)`, multiply by gravity, multiply by `tanh(k · depth)`, square root. Because it takes depth as an input, waves in shallow water get slower than waves in deep water without any extra work.
+
+`Theta` then builds the phase for a vertex at world position `p`:
+
+```
+θ = D.x · p.x + D.z · p.z − ω · t − phase
+```
+
+`GerstnerWave` turns θ into a displacement vector. Reading the nodes, it comes out as:
+
+```
+offset.x = −(D.x / |D|) · A / tanh(k · depth) · sin θ
+offset.y =  A · cos θ
+offset.z = −(D.z / |D|) · A / tanh(k · depth) · sin θ
+```
+
+with `A` the amplitude. The `1 / tanh(k · depth)` factor makes the horizontal motion larger in shallow water.
+
+`GerstnerDisplacement` instantiates `GerstnerWave` four times, each with its own direction, amplitude and a component of a `Timescale` vector, and adds the four offsets to the vertex position. In the main graph the object-space vertex goes to world space, through that subgraph, and back to object space into the vertex position output. A scrolling Simple Noise (scaled by `NoiseIntensity`) is added to the height on top, to break up the regularity of four sine-like waves.
+
+The graph's default properties are gravity 9, depth 10, amplitude 1 and a direction of (0.1, 0, 0.1) for every wave. With those a wave has a wavelength of about 44 units (2π / 0.14). In practice the point of having four waves is to give them different directions, so they cross each other, and different time scales so the pattern never repeats visibly.
+
+## Buoyancy
+
+`Buoyancy.cs` is the weaker half. In `FixedUpdate` it raycasts down from a hit point onto a water plane. If it hits, it estimates the submerged volume from the mesh collider's bounds and applies Archimedes' force:
+
+```csharp
+float buoyancy = objectVolume * waterDensity * -Physics.gravity.y;
+rb.AddForce(buoyancy * Vector3.up);
+```
+
+The volume is a rough box (bounds width × height × depth below the plane), not the real mesh volume, and the water height is just the flat plane's Y position.
+
+This means the boat floats on a flat surface and does not follow the waves. The shader moves vertices on the GPU, and the C# never sees that. Doing it properly means evaluating the same four-wave function on the CPU at the boat's position, with the same parameters and time, and using the result as the water height. The formulas above are simple enough that this is feasible. I never wired that part up.
+
+## What I learned
+
+- Writing a wave as subgraphs is a good way to learn the maths, since you can preview each node, but the graph gets crowded quickly. Four copies of a wave wired by hand is about the limit.
+- The horizontal displacement is what makes Gerstner waves look right, and it is a small addition to the vertical sine.
+- If gameplay objects need to react to water, the surface function has to exist in code as well as in the shader. I would write the wave maths once in HLSL and C#, keep them in sync, and not rely on the graph alone.

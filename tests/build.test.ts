@@ -95,10 +95,16 @@ describe('other pages', () => {
     expect(existsSync('dist/fields/game-dev/index.html')).toBe(true);
   });
 
-  it('empty field has no page and no chip', () => {
-    expect(existsSync('dist/fields/backend/index.html')).toBe(false);
-    expect(dist('index.html')).not.toContain('data-field="backend"');
-    expect(dist('fields/index.html')).not.toContain('Backend');
+  it('a field has a page and chip exactly when it has published posts', () => {
+    const posts = readdirSync('src/content/posts').filter((f) => /\.mdx?$/.test(f))
+      .map((f) => readFileSync(`src/content/posts/${f}`, 'utf8'))
+      .filter((t) => !/^draft:\s*true/m.test(t));
+    for (const f of readdirSync('src/content/fields')) {
+      const id = f.replace(/\.md$/, '');
+      const used = posts.some((t) => new RegExp(`^fields:.*\\b${id}\\b`, 'm').test(t));
+      expect(existsSync(`dist/fields/${id}/index.html`), id).toBe(used);
+      expect(dist('index.html').includes(`data-field="${id}"`), id).toBe(used);
+    }
   });
 
   it('unity build is copied byte-for-byte', () => {

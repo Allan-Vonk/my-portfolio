@@ -1,0 +1,83 @@
+---
+title: Real-time vein visualisation with marching cubes in C++
+summary: 'The C++ isosurface renderer from a school team project that turns ultrasound-derived scalar data into a 3D vein model: tetrahedral extraction, a two-pass threaded mesher and an adaptive octree.'
+status: finished
+type: school
+fields: [graphics]
+tags: [cpp, isosurface, octree, medical]
+date: 2026-06-23
+role: Marching cubes, octree and renderer in C++
+period: Mar – Jun 2026
+stack: [C++20, raylib, rlgl, Assimp, CMake]
+languages: { 'C++': 50, Python: 40, HTML: 10 }
+draft: false
+---
+
+This was a school project done in a team: build a 3D visualisation of veins from ultrasound data, so a nurse can see where a vein runs before placing an IV. Other team members worked on the vessel segmentation model and on tracking where the probe was. My part was everything between "a 3D grid of numbers" and "pixels on screen": the isosurface extraction in C++, the octree that speeds it up, the renderer, and mesh export.
+
+## From scan to scalar grid
+
+The renderer does not know about scans. It reads a `.scalar` file: grid dimensions, origin, spacing, then one float per voxel. Upstream, the team's pipeline segments the vessels and writes that file. After that it is a plain isosurface problem: find the surface where the field crosses a chosen value.
+
+```cpp
+struct ScalarGrid {
+    GridDimensions dimensions{};
+    Vec3 origin{};
+    float spacing = 1.0f;
+    std::vector<float> values{};   // flat, x fastest, then y, then z
+};
+```
+
+Everything lives in one flat `std::vector<float>`, indexed as `x + nx * (y + ny * z)`. The inner loop walks x, so it reads contiguous memory. I also wrote a loader that can resample to a smaller target grid while streaming the file, so a big volume is never fully held in memory.
+
+To test without patient data I had a synthetic field: a sphere with a moving ripple, re-sampled and re-meshed every frame. It exercised the extraction code without needing any scan.
+
+## Tetrahedral extraction
+
+I did not use the classic 256-case lookup tables. Each voxel cube is split into six tetrahedra that share the cube's main diagonal, and each tetrahedron is classified on its own. A tetrahedron has only three useful cases: one corner inside (one triangle), three inside (one triangle, flipped), or two inside (a quad, so two triangles). That is a small amount of code with no table to get wrong, and no ambiguous cases. Technically it is marching tetrahedra living inside a module I called marching cubes. The cost is more triangles per cell than the table version.
+
+Edge crossings are placed by linear interpolation between the two corner values.
+
+## Two passes, no locks
+
+`ExtractIsosurface` runs in two threaded passes over slices of z:
+
+1. **Count.** Each worker builds an 8-bit mask for every cube (one bit per corner at or below the iso value). A 256-entry table, built once, maps the mask to the exact number of triangles it will produce. Workers just sum.
+2. **Generate.** The output is reserved up front. Each worker polygonises its own slab into its own vector, so nothing is shared and nothing is locked. At the end the vectors are moved into one.
+
+Cubes that are fully inside or fully outside (mask `0` or `0xFF`) are skipped in both passes. The point of counting first is to avoid reallocating vectors that hold millions of triangles while threads are writing into them.
+
+Worker count is `hardware_concurrency()`, capped at the number of work items. Progress is reported from atomics, so the UI can show "count 40%" and "generate 70%" without any mutex in the hot loop.
+
+## Adaptive octree
+
+Most of a scan is empty or solid. The surface is a thin skin, so scanning every voxel wastes time.
+
+The adaptive path builds an octree over the volume. A node only subdivides if the min and max of the grid values inside it straddle the iso value, so subtrees that cannot contain the surface stop right away. I wrote the octree as a separate header-only library with C++20 concepts: the sampler, the payload factory and the refinement policy are all template parameters, so the tree knows nothing about marching cubes. The leaf boxes that survive are the only places the mesher looks.
+
+Each leaf box is then resampled to a small fixed grid (5×5×5 by default, configurable) with trilinear interpolation, extracted with the same two-pass code, and the triangles are mapped back to world coordinates. Leaves are independent, so the extraction is spread over the worker threads, one vector per worker again.
+
+Depth is adjustable at runtime (keys 4/5), and pressing `0` draws the surviving leaf boxes as wireframes. That overlay made it easy to check that the octree was hugging the vein instead of the whole volume.
+
+## Normals and drawing
+
+The mesh is a plain triangle list with no shared vertices. I did not weld vertices, which I would change first if I did this again: it would cut memory and allow smooth normals from mesh connectivity.
+
+Instead, normals come from the data. For each vertex I take central differences of the trilinearly sampled field in x, y and z. That gives smooth shading on a voxel-resolution mesh. They are computed once per rebuild, not per frame.
+
+Drawing goes through raylib's `rlgl` layer. Each vertex is shaded on the CPU with two-sided Blinn-Phong (absolute dot products, since triangle winding is not consistent between tetrahedra) and pushed with `rlColor4ub` and `rlVertex3f`. The iso value is stepped with `[` and `]`, and every change triggers a fresh extraction, so you can step through thresholds while orbiting with a free camera.
+
+The finished mesh can be exported to OBJ, STL, PLY and FBX through Assimp, behind a small exporter interface.
+
+## What did not work
+
+I tried to give the veins a wall: a hollow shell from the segmentation mask. It failed. The wall was about a voxel thick, and marching cubes cannot represent a feature thinner than the sampling grid. The mesh came out with holes and missing pieces. I wrote that up in the team documentation and we stayed with solid volumes. The fix would be a higher-resolution grid, which costs memory and time.
+
+Also, the octree has a 2:1 neighbour balance check, but it only logs a diagnostic. I never used it to fix mismatched resolutions between neighbouring leaves, which is a likely source of cracks at leaf borders.
+
+## What I learned
+
+- Counting before allocating is a cheap way to make threaded output predictable.
+- Per-thread buffers beat clever concurrent structures.
+- A debug overlay for the acceleration structure is worth the half hour.
+- The thing that limits quality is the input grid, not the meshing algorithm.

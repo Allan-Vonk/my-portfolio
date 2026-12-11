@@ -1,0 +1,64 @@
+---
+title: Music Persona Portrait
+summary: 'Log in with Spotify and get one painted portrait of the archetype your listening suggests. A weekend-sized project, built so every detail in the picture traces back to something you actually listen to.'
+status: finished
+type: personal
+fields: [ai]
+tags: [spotify, image-gen, local-llm]
+date: 2026-12-02
+banner: ./music-persona-portrait/portrait-classical.png
+bannerPosition: center 30%
+role: Solo developer
+period: Dec 2026
+stack: [Next.js, TypeScript, Ollama, ComfyUI, Z-Image Turbo, zod, Tailwind]
+draft: false
+---
+import classical from './music-persona-portrait/portrait-classical.png';
+import record from './music-persona-portrait/portrait-test.png';
+
+It kinda feels like AI slop, I'll admit that up front. But the idea started somewhere real: Spotify Wrapped handed everyone a music "soulmate", and suddenly everybody was obsessing over it and wondering what that person would actually look like. This project is my weekend-sized answer. You log in with Spotify, wait a minute or two, and get one painted portrait of the archetype your listening suggests. It is not your face, and no photo goes in or out.
+
+<Gallery images={[
+  { src: classical, alt: 'AI-generated portrait of a grey-haired man in black glasses, a linen blazer and a grey turtleneck, seated at a desk with a brass lamp, a synthesizer keyboard, headphones, a stack of books and open sheet music. Generated from a fixture classical-music library, not a real user.' },
+  { src: record, alt: 'AI-generated portrait of a bearded man with a bun in a red flannel shirt and cargo trousers, leaning on crates of vinyl records in a sunlit record shop. Generated from a fixed test persona, not a real person.' },
+]} />
+
+## What it does
+
+After login you pick what the portrait is based on: Spotify's top-artist windows, your last 50 plays, playlists you own, or albums. Artists are ranked with long-term listening weighted highest (3, against 2 for six months and 1 for four weeks), so a recent phase can nudge the result but not take it over. Then the pipeline runs and streams its progress to the page.
+
+## Keeping it grounded
+
+The part I actually enjoyed was stopping the model from free-associating its way to a generic "guy with headphones".
+
+- **Artist cards.** For the top 15 artists I pull Last.fm tags and bio, a Wikipedia summary, and MusicBrainz facts when Wikipedia has nothing. Cards are built in parallel (limit 5) and MusicBrainz lookups get a small per-run budget because of its rate limit.
+- **Evidence for everything.** The persona is a JSON object, and every outfit item, prop, setting and mood needs an `evidence` entry saying which artist, tag or era drove it. The prompt says to leave out any detail it can't justify.
+- **Validation in code, not just in the prompt.** The persona is checked with zod. Any list item without a matching evidence entry is dropped. The model also gets one retry if the output is invalid, if artist names leaked into visual fields, or if there's no outfit or setting left.
+- **No names in the picture.** A last pass scrubs artist names out of the visual fields, so the image model never sees a band name to render as text.
+- **The image prompt is built from validated fields only.** `buildImagePrompt` assembles it from the persona, strips risky characters, and ends with "No text, no logos, no real people, no album covers."
+
+```ts
+const raw = await completeJson(system, JSON.stringify(input), PersonaSchema, (p) => {
+  const names = findArtistNames(p, artistNames);
+  if (names.length) return `visual fields contain artist names (${names.join(", ")}); describe without names`;
+  const { persona } = enforceEvidence(p);
+  if (persona.outfit.length === 0) return "no outfit item has a matching evidence entry";
+  if (!persona.setting) return "setting has no evidence entry";
+  return null;
+});
+```
+
+The app also shows a Persona panel with the evidence behind each detail, so you can see why you got the flannel shirt.
+
+## Everything local
+
+By default the text steps run on Ollama (`qwen3.5:35b-a3b`, about two minutes on my RTX 3080) and the image comes from ComfyUI running Z-Image Turbo, which takes roughly 15 to 20 seconds. The app unloads each model before the other needs the GPU. OpenAI can be switched on per step if you want to deploy it somewhere without a GPU. Listening data lives in memory for one request and is never written to disk.
+
+## Honest limits
+
+- The two portraits above come from my own test scripts (fixture libraries and a fixed persona), not from anyone's real account.
+- Spotify's development mode caps it at five users, so it's a friends-only toy for now.
+- Artist popularity and follower counts are unavailable to development-mode apps, so ranking is purely by position.
+- It runs on my PC, so sharing means a tunnel and a queue on one GPU.
+
+It's still a toy. But it's a toy where you can ask "why is he wearing that?" and get a real answer.

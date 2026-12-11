@@ -1,20 +1,22 @@
 ---
 title: Planet Generation
-summary: A world generation project harnessing the Marching Cubes algorithm in combination with an octree to create a performant, real-sized planet with high fidelity near the player.
+summary: A real-sized planet built from marching cubes and an octree, first as a Unity prototype with GPU noise sampling, now being rebuilt as a Burst-compiled voxel terrain asset with watertight LOD seams.
 status: active
 type: personal
-fields: [game-dev]
-tags: [gpu, procedural]
-date: 2024-06-01 # TODO: confirm
+fields: [game-dev, graphics]
+tags: [voxel, octree, procedural, burst]
+date: 2026-08-31
 banner: ./planet-generation/Marching_cubes_with_shader.png
-stack: [C#, Unity, HLSL, Compute Shaders]
+period: Sep 2024 – Aug 2026
+stack: [C#, Unity, HLSL, Compute Shaders, Burst, Job System]
 source: https://github.com/Allan-Vonk/Planet-Generation
+draft: false
 ---
 import basic from './planet-generation/Marching_cubes_basic.png';
 import smoothed from './planet-generation/Marching_cubes_Smoothed.png';
 import caves from './planet-generation/Marching_cubes_with_caves.png';
 
-A world generation project using the Marching Cubes algorithm and an octree to create a high-detail planet while maintaining performance. The marching cubes run on different tasks to prevent blocking the application. I am currently working on offloading the algorithm to the GPU with a compute shader.
+This is one project in two stages. The first was a Unity prototype that turned Perlin noise into a planet with marching cubes and an octree. It worked, but it hit a wall on CPU load, memory, visible seams between levels of detail, and no persistence. The second is a rewrite as a proper voxel terrain asset for the Unity Asset Store, built in Unity 6 around everything the prototype got wrong. The asset is not released yet, and the public repo linked on this page is the first stage.
 
 <Gallery images={[
   { src: basic, alt: 'Marching cubes terrain without smoothing' },
@@ -24,17 +26,59 @@ A world generation project using the Marching Cubes algorithm and an octree to c
 
 <Video id="NJJHR6jebPo" title="Planet generation flythrough" />
 
-## What I built
+## Stage 1: Planet Generation in Unity
 
-- Marching Cubes with an octree for high detail and performance
-- Generation that runs on separate tasks so it never blocks the application
-- An editor feature to preview the planet with saved settings
-- GPU offloading with compute shaders (in progress)
+The prototype keeps a single planet-sized cube and recursively splits it into eight children (the class is still called `QuadTree`, a leftover from the 2D version, but it is an octree). Each node meshes its own cube of space with marching cubes. A leaf draws its mesh and gets a `MeshCollider`. Gravity points to the centre of the planet, so a first-person controller can walk around it.
+
+Level of detail comes from distance to the player. Every level has a radius, and each level out from the finest one multiplies it by a falloff factor:
+
+```csharp
+float lodRadius = Root.Context.BaseLodRadius *
+                  Mathf.Pow(Root.Context.LodFalloff, Root.Context.MaxLod - lodLevel);
+```
+
+A node that is too coarse for where the player stands subdivides. A node that is too fine merges back into its parent. The finest chunks are the ones around the player, which is how a planet-sized world gets high fidelity only where you are looking.
+
+Noise comes in layers, each with its own scale and amplitude, and the surface is wherever the summed value crosses a threshold. In the first version the sampling and the marching both ran on the CPU. Later I moved the sampling onto the GPU: a `PointSampler.compute` kernel fills a buffer with the noise value at every grid point of a chunk, and the CPU reads it back and runs marching cubes on a background `Task`, so meshing never blocks a frame. The last commits added tuned LOD falloff settings, a bigger planet, and a first version of terrain editing, where a brush stores point modifications in a dictionary that chunks apply when they regenerate. I also started a second compute shader to do the marching itself on the GPU, but it never got finished.
+
+By then my own goals file said what was wrong. The CPU was overloaded with chunk data, RAM was barely enough for the dynamic loading, edits had no persistence, and there were visible seams where chunks of different detail met. The seams needed the extended lookup table from the Transvoxel algorithm. Patching that into a prototype that was not built for it did not look like a good use of time, so I started over.
+
+## Stage 2: a marching cubes terrain asset
+
+The second stage is a Unity 6 project for a voxel terrain asset, in the `MarchingCubesPlugin` repo. It builds on a C++ marching cubes and octree library I wrote earlier for a medical visualisation project. Instead of wrapping that library as a native plugin, I ported it to C# with Burst and the Job System. The C++ code is callback-driven, which would not cross a native boundary cheaply, and a native plugin also means shipping and supporting a binary per platform. The C++ library stays in the repo as a reference to test against.
+
+### Meshing
+
+A chunk is meshed in three steps, all as Burst jobs. A classify job walks the cells and counts the triangles and vertices each one needs. A prefix sum turns those counts into write offsets. A generate job writes every vertex and index at its exact offset, with no atomics, into buffers of exactly the right size that go straight into `Mesh.MeshData`. Vertices are indexed per edge, so shared vertices are written once. Normals come from the density gradient.
+
+Early on I replaced my own classic table with Eric Lengyel's Transvoxel tables, which are designed to remove the ambiguous-face cases of plain marching cubes. All three of my test fixtures came out watertight with zero tolerance, including the noisy one that had 16 cracks with my first table.
+
+### Density as data
+
+Terrain is described by a `DensityProgram`, a flat array of blittable instructions run by a small stack machine. That shape can be authored in the editor and also evaluated inside Burst, which a graph of managed objects or a delegate per node cannot. It has noise, locals, planar noise and domain warping. In the editor you build it either as a layer stack or as a node graph with previews. Evaluation is a pure function of position, so every sampling thread can call it, and it is bit-deterministic. That matters because a coarse chunk and the fine chunk next to it must agree exactly where their samples coincide, or the seam tables crack in ways they cannot detect. I also measured Unity's `cnoise` at 2417 ns per call under Mono against 205 ns for a scalar Perlin, and switched, since density is also evaluated from managed code.
+
+### Octree, streaming and LOD
+
+The octree decides which chunks exist and at which size. A chunk manager streams them in around a viewer: density sampling runs on a background thread, meshing follows, and a budget limits how many chunks may start per update. The first profile of the planet preview showed 174.6 ms per frame, 96% of the frame, going into an all-pairs scan that enforces the 2:1 balance between neighbours. Replacing it with neighbour queries by key arithmetic brought it to 1.3 ms. Together with caching the desired leaf set, cold load of the planet preview went from 28.2 s to 2.7 s, and steady-state frame cost from 10.0 ms to 0.28 ms.
+
+### Seams without holes
+
+Transvoxel puts a transition mesh on each face where a fine chunk touches a coarser one. My first version of it got most of the way and then rejected valid transition cells, leaving cracks. The fix came from writing the spec and the tests first. The tie predicate for a surface that lands exactly on a lattice point is defined in one place, edges are interpolated in an order derived from the edge itself and not from the table, and the per-cell filter and the "skirt" fallback were deleted, because a skirt that visually covers cracks makes the claim of being watertight unfalsifiable. The test scene went from 13 unclosed edges out of 559 to 0. Each chunk is now one object with up to seven sub-meshes: the regular cells plus one band per transitioning face.
+
+### No holes while the LOD changes
+
+A settled scene can be watertight and still show holes mid-transition. Flying through an LOD change opened a hole on 41 of 58 frames, and a teleport left face-adjacent chunks two levels apart on 40 of 42. The cause was that what was on screen was only implicit, a side effect of per-chunk state, so nothing could state the invariant that it must always be closed. I made it an explicit object, a `VisibleCover`, and a pure function that proposes the next cover in whole valid steps of one level at a time. A chunk only becomes visible when its group commits, and its predecessor goes in the same call. Holes and level mismatches dropped to zero on every frame. The price is latency: a jump of three levels takes three rounds to reach full detail, which I measured and wrote down instead of hiding.
+
+### Testing against the reference
+
+The C++ library dumps scalar grids and its output to fixture files (a sphere, a torus and a noise field), and the C# port is tested against them: watertightness, surface area, and every vertex re-sampling near the isosurface. My classic marching cubes gives 3512 triangles on the sphere against the reference's 10416, because the reference uses marching tetrahedra, so the comparison is geometric and not byte-exact. A separate byte-exact snapshot guards against silent changes of the C# output, and I confirmed it fails when I corrupt a line of it. The suite now has 160 tests, including planet-scale ones for cold start and flight.
 
 ## Challenges
 
-I started from scratch with terrain meshing algorithms, experimented with voxel terrain, and pivoted to an octree for better performance and more 3D possibilities.
+- **Seams were most of the work.** The tables are the easy part. The hard part is that every sample on a shared face has to match exactly between chunks, and that a test can pass over a smaller population than you think. One of my own tests skipped faces without a strip, so its zero meant less than it seemed to, and I widened it before trusting it.
+- **Measure before fixing.** My first guess for a slow frame was collider cooking, and it measured 0.00 ms. The real costs were somewhere else, and several assumptions in my own specs died when measured. I left the corrections in the docs.
+- **Stuttering during streaming.** One level per commit everywhere meant the eight chunks under the camera waited on roughly 190 others every round. Offering chunks to the budget nearest-first fixed that, and a viewer flying at 8 units per update went from sitting a mean 1.39 levels too coarse to 0.59.
 
 ## What's next
 
-I plan to rewrite the project in Unreal for better code performance and more GPU utilization.
+Basic editing already works (sphere and box CSG edits that remesh the affected chunks). The roadmap still has to deliver sparse per-chunk deltas, undo and save/load, then materials with a triplanar URP shader, demo scenes, documentation and the store page. The first stage's GPU ideas are on hold on purpose: Burst closes most of the gap at chunk scale, and colliders need the mesh on the CPU anyway, so GPU density generation is something I may add later.

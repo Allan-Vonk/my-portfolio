@@ -1,0 +1,101 @@
+---
+title: Depth Panoramas and Octahedral Impostors
+summary: 'Two Unity URP experiments in cheap far-field rendering that still keep parallax. A grid of baked colour and distance probes is re-projected per pixel, and baked objects become single-quad impostors that only store the views the player can see.'
+status: finished
+type: personal
+fields: [game-dev, graphics]
+tags: [parallax, shaders, urp, baking]
+date: 2026-10-08
+banner: ./depth-panorama-impostors/tower-atlas-albedo.jpg
+bannerPosition: center top
+role: Solo project
+period: Oct 2026
+stack: [Unity 2022.3, URP, HLSL, C#]
+languages: { C#: 62, HLSL: 38 }
+draft: false
+---
+import tower from './depth-panorama-impostors/tower-atlas-albedo.jpg';
+import pine from './depth-panorama-impostors/pine-atlas-albedo.jpg';
+import normals from './depth-panorama-impostors/planter-atlas-normals.jpg';
+
+A skybox is free to render, but it has no parallax: step sideways and the mountains don't move against the foreground. Real geometry has parallax, but it costs what it costs. This project is a pair of experiments in the middle ground. Both rely on one assumption: the camera can only be somewhere inside a known box, the **play area**, so I only need to capture what is visible from that box.
+
+## What I built
+
+- **Depth Panorama**: a baker and a shader that replace distant scenery with a re-projection of cube-map captures taken on a 3D grid of probes inside the play area. Each probe stores colour and distance.
+- **Impostors**: an editor window that bakes any object into an atlas of views, and a shader that draws it as one camera-facing quad with a blend of the three nearest views.
+- **ImpostorPlayArea**: a small component holding the box the camera can be in. Both systems use it.
+
+The test scene (`Depthj`) uses a stock asset pack as scenery. The code, shaders and baked atlases are mine.
+
+## The play area
+
+`ImpostorPlayArea` is just a box with a gizmo. The impostor baker asks it for sample points, and the panorama spreads its probes across it:
+
+```csharp
+public Vector3[] SamplePoints(int perAxis = 9) { /* grid of perAxis^3 points through the box */ }
+```
+
+In the test scene it is 8.6 × 2 × 8.4 units. Everything outside what that box can see is wasted memory, so both techniques bake only for it.
+
+## Depth panorama: how it works
+
+**Bake.** `DepthPanoramaBaker` puts a 90° camera at every probe and renders six faces. For colour it does a normal URP render, so lights, shadows, sky and fog are baked in. For distance it redraws the same renderers with a tiny shader that writes the world-space distance from the probe to the surface:
+
+```hlsl
+return float4(distance(i.positionWS, _PanoProbePos), 0, 0, 1);
+```
+
+Colour goes into a `Texture2DArray` (6 slices per probe), distance into a second one stored as half floats and point-sampled. Anything past `maxDistance` is stored as a large sky distance. The scene is set to 4 × 2 × 4 probes at 1048 px per face.
+
+**Runtime.** `DepthPanorama.cs` creates a hidden unit cube and hides the original scenery with `forceRenderingOff`. The shader re-centres the cube on whichever camera is rendering, so it works in the game view and the scene view. Per pixel, it:
+
+1. Finds the grid cell the camera is in, and splits it into six tetrahedra (Kuhn triangulation). The four corner probes and their barycentric weights come from sorting the fractional cell position:
+
+```hlsl
+weights = float4(1.0 - fs.x, fs.x - fs.y, fs.y - fs.z, fs.z);
+```
+
+2. Marches the camera ray against each of those probes' distance cubes. Steps grow exponentially, so there is more detail near the camera. A crossing only counts if it ends on the captured surface, because a depth map cannot tell "solid" from "hidden behind a silhouette".
+3. Takes the nearest hit, then blends the colour of every probe that also sees that point (their stored distance in that direction agrees within a tolerance). Probes that see something in front are left out, which avoids ghosting.
+4. Writes the real depth of the hit point to `SV_Depth`, so live objects in front or behind composite correctly.
+
+Because the shader finds an actual 3D point, moving the camera inside the play area gives true parallax, not a rotating image.
+
+## Impostors: how they work
+
+`ImpostorBaker` (the biggest file, ~51 KB) captures an object from a grid of directions. Each view is an orthographic render of albedo, object-space normal and signed depth into an atlas. At runtime the shader builds a quad through the object's bounds centre that faces the camera, picks the grid cell containing the view direction, and blends the three frames of the triangle it falls in.
+
+The depth stored per frame is what gives these impostors parallax within the quad. Each frame's capture was orthographic, so the shader intersects the view ray with that frame's plane and offsets along the capture direction by the baked depth:
+
+```hlsl
+float depth = (nrm.a * 2.0 - 1.0) * _Radius;
+position += (planePoint + dir * depth) * wa;
+```
+
+That reconstructed position is used for lighting (the normal atlas plus URP's main and additional lights) and optionally for per-pixel depth.
+
+The baker supports four layouts: full octahedral, hemi-octahedral (objects never seen from below), **Limited** and **Limited Shared**. The limited layouts are where the play area comes in. Instead of covering a whole sphere of directions, the baker computes the range of azimuth and elevation from the object to the box and grids only that, at a chosen angle step. Limited Shared goes further: it finds every instance of the same object in the scene and keeps only the views at least one of them can see, packing them into a sparse atlas with a small tile table (grid frame to atlas tile) that the shader reads.
+
+The numbers show the effect in the baked materials. The pine's grid is 121 × 61 = 7381 frames but its atlas has 37 × 37 tiles of 128 px; the tower's grid is 121 × 39 but its atlas is 19 × 18 tiles of 512 px.
+
+<Gallery images={[
+  { src: tower, alt: 'Baked impostor atlas of a stone tower: a 19 by 18 grid of small tower renders, each from a slightly different viewing angle, on a dark background with an empty grey block at the top right' },
+  { src: pine, alt: 'Baked impostor atlas of a pine tree: a 37 by 37 grid of thin green tree silhouettes, tilted differently from row to row to show each captured view direction' },
+  { src: normals, alt: 'Normal and depth atlas of a leafy planter plant: a grid of small purple, blue and green tinted renders where colour encodes surface direction' },
+]} />
+
+## Challenges
+
+- **Depth maps cannot see behind things.** The march only accepts a crossing that lands on the captured surface, and the other probes of the tetrahedron fill in what one probe cannot see.
+- **Filtering lies at silhouettes.** Linear filtering a distance map blends a near surface with the sky behind it into a phantom surface, so distances are point-sampled.
+- **Atlas bleeding.** Tile edges bleed into neighbours when mipmapped. The shader pads UVs by an amount that grows with the mip level and caps the mip so a tile never drops below 4 × 4 texels. The baker also dilates colour into empty texels.
+- **Size.** The baked panorama colour and distance arrays in this scene are about 1.7 GB and 0.8 GB, and the largest impostor atlas is a 9728 × 9216 px PNG. The inspector warns when the slice count gets too high. This is the main reason it stays an experiment.
+
+## What I learned
+
+Parallax is cheap to fake if you restrict where the viewer can be. A box of possible camera positions turns an impossible "capture everything from everywhere" problem into a small grid of probes, and the same box shrinks impostor atlases. I also got a lot more comfortable with Unity's render-to-texture details, such as y-flipped projections that flip winding, and `Texture2DArray` for baked data.
+
+## What's next
+
+Compressing the probe arrays is the obvious next step, then streaming probes in as the player moves. The two systems also don't share a pipeline yet: the panorama replaces scenery wholesale, while impostors are per object.

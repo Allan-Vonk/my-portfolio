@@ -1,0 +1,90 @@
+---
+title: Local AI Tavern
+summary: 'A game master that runs entirely on my own PC: a deterministic D&D SRD 5.2.1 rules engine, a world database, and a split LLM pipeline (referee, NPC agents, narrator) on Ollama.'
+status: active
+type: personal
+fields: [ai, backend]
+tags: [llm, agents, ttrpg]
+date: 2026-10-10
+period: Oct 2026
+stack: [Python, FastAPI, SQLModel, SQLite, Ollama, Svelte, Docker]
+languages: { Python: 95, Svelte: 5 }
+draft: false
+---
+
+Local AI Tavern is a solo tabletop RPG where the game master is a local language model. Nothing leaves my PC: the models run on Ollama, the world lives in a SQLite file, and there are no API calls. The rules are the D&D SRD 5.2.1, so the dice, checks, damage and monsters follow a real ruleset instead of whatever the model feels like saying.
+
+## The core idea
+
+The spec opens with one sentence that I kept designing against: the database is the world, the rules engine is physics, and the AI is a DM playing a little bit of god.
+
+- Every character, NPC, location, event, opinion and memory is a row in the database. I can inspect all of it without the model running.
+- Dice, checks, damage and conditions are hard code. The model never decides what a d20 rolled.
+- The model changes the world only through typed tools that validate their arguments and log every change.
+
+## What I built
+
+- **Rules data.** I converted the SRD 5.2.1 into validated, structured YAML: 339 spells, 336 monster stat blocks, 12 classes and their subclasses, species, backgrounds, feats, equipment and tables. A validator re-derives numbers like monster HP, CR/XP and attack bonuses from each stat block and checks them. The SRD is used under its CC BY 4.0 licence, and the attribution file ships with the repo.
+- **Rules engine.** Seeded dice (`4d6kh3`, `2d20kl1`), d20 tests with advantage, damage, class features, spell DCs, encounter XP budgets. Every roll in a turn is derived from the turn's seed, so replaying a turn gives the same results.
+- **World database.** SQLModel on SQLite with Alembic migrations: creatures, locations and exits, an in-game clock, turns, and the social tables below.
+- **Turn loop and server.** FastAPI with REST and a WebSocket that streams the narration.
+- **Svelte UI.** A hub, the play screen, and an admin console with the full world state, the event log and a turn inspector showing every prompt, tool call, result and timing.
+- **Benchmark.** `tools/bench/gm_bench.py` runs 13 scored scenarios against any model.
+- **Docker.** A two-stage image (Node builds the frontend, Python serves it) that talks to the Ollama already running on the host.
+
+## How a turn works
+
+The first version was a single GM model with tool calling: it narrated, called `request_check`, `move_creature` and friends in a loop, and wrote the NPCs' lines itself. That is the `tools` mode, which I kept for comparison. The default is now `split`:
+
+```text
+player input
+    |
+    v
+ REFEREE   structured JSON plan: checks, DCs, movement, time, who reacts
+    |
+    v
+ ENGINE    rolls the dice, applies the plan through the same validated, logged tools
+    |
+    v
+ NPC AGENTS   one prompt per reacting NPC: profile, secrets, feelings,
+    |         own memories, and only what that NPC perceived
+    v
+ NARRATOR  writes the scene around the results; NPC lines inserted verbatim
+    |
+    v
+ stream to the UI + save the turn for the inspector
+```
+
+### Why I split it
+
+Playtesting a single model on a small local model showed the same failures again and again, and the commit history reads like a list of them:
+
+- **Skipped or wrong rolls.** Optional tool calls get skipped. When they were made, a skill sometimes got the wrong ability, or a saving throw was called for an ordinary attempt. The referee now returns a JSON schema (Ollama structured output) where a roll is one flat choice from skills, plain abilities and `X_save`, with the `reason` field first so the model decides why before it picks the roll. A model can skip an optional tool, but it can't skip a required field, and the engine derives the ability itself.
+- **NPC parroting.** NPCs echoed the player or repeated their own previous lines, and used the character's name before they had been told it. Each NPC is now its own agent. It sees only what it perceived this turn, and it carries a `spoken_to_you` flag so it stays quiet unless addressed or motivated. It also gets its own recent lines, and a similarity guard compares the new reply against them:
+
+```python
+def _too_similar(line: str, earlier: list[str]) -> bool:
+    a = _norm(line)
+    return bool(a) and any(difflib.SequenceMatcher(None, a, _norm(b)).ratio() > 0.6 for b in earlier)
+```
+
+If a reply is too close to an earlier line it gets one retry, then silence. NPCs use the player character's name only after they have been told it.
+- **Dialogue written by the narrator.** The narrator was inventing speech. It now writes narration only, a streaming filter drops any sentence containing quoted speech, and the NPC agents' lines are inserted verbatim at `{{Name}}` placeholders. Dialogue comes only from NPC agents.
+
+## NPC memory and opinions
+
+Every NPC has a profile (personality, voice, motivations, secrets) and an opinion of the player on four axes: trust, affection, fear and respect, each from -100 to 100. The model proposes changes, but the engine clamps each one by the importance of the event, so small talk can move an axis by at most 5 and a life-or-death moment by at most 40. Attitude (hostile to devoted) is derived from the axes and mapped onto the SRD's hostile, indifferent and friendly attitudes for Influence checks. Every NPC present in a scene also stores a memory of what it perceived and what was said, and the most recent ones go into that NPC's prompt and nobody else's.
+
+## Challenges
+
+- **Small local models.** The default is `qwen3:8b` on a 10 GB GPU. Forcing structure (schemas, narrow prompts per role) mattered more than prompt wording. One shared model for all roles is the default, because swapping models on that GPU costs far more than an extra call. Per-role overrides exist if I want to try a different model for the narrator.
+- **Measuring instead of guessing.** The benchmark replays scenarios such as pickpocketing, persuading a guard, jumping into a cellar and an ultimatum, scores them from the tool calls and database state, and writes a report with every narration so I can read them. It also includes a stalled conversation taken from a real playtest.
+- **A lot of rules data.** The conversion ran in batches with validators and tests (14 test files) so errors in the data surfaced as failures rather than as strange rulings in play.
+
+## What I learned
+
+Give the model the judgement calls and take the arithmetic away from it. Splitting one prompt into roles, each seeing only what it should know, fixed more than any amount of instruction-tuning in a single prompt. The turn inspector paid for itself immediately, because most bugs were visible in one phase's prompt.
+
+## What's next
+
+The spec describes a lot that isn't built yet: a tick scheduler for off-screen NPC schedules and gossip, memory decay and consolidation, a quest stage graph, combat, and embeddings for memory retrieval. The turn loop, social layer, benchmark and Docker packaging are what exist today.

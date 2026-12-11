@@ -1,12 +1,14 @@
 ---
 import { SITE } from '../config';
 import GithubIcon from './GithubIcon.astro';
+import { Image } from 'astro:assets';
+import me from '../assets/profile-picture.jpg';
 const path = Astro.url.pathname;
 const cur = (on: boolean) => (on ? 'page' : undefined);
 ---
 <nav aria-label="Main">
   <div class="w">
-    <a class="me" href="/"><img src="/profile-picture.jpg" alt="" width="28" height="28" />{SITE.name}</a>
+    <a class="me" href="/"><Image src={me} alt="" width={28} height={28} densities={[1, 2]} loading="eager" />{SITE.name}</a>
     <a class="l" href="/" aria-current={cur(path === '/')}>Posts</a>
     <a class="l" href="/fields/" aria-current={cur(path.startsWith('/fields/'))}>Fields</a>
     <a class="l" href="/about/" aria-current={cur(path.startsWith('/about/'))}>About</a>
@@ -23,7 +25,7 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
   nav { position: sticky; top: 0; z-index: 5; background: #010409cc; backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); }
   .w { max-width: 1200px; margin: 0 auto; padding: 12px 24px; display: flex; align-items: center; gap: 20px; font-size: 14px; }
   .me { display: flex; align-items: center; gap: 10px; color: var(--heading); font-weight: 600; }
-  .me img { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; }
+  .me :global(img) { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; }
   .sp { flex: 1; }
   .l { color: var(--muted); display: inline-flex; }
   .l[aria-current="page"] { color: var(--heading); }

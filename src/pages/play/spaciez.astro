@@ -6,6 +6,7 @@ import Base from '../../layouts/Base.astro';
     <h1>SpacieZ WebGL Demo</h1>
     <p>Drag your mouse to propel yourself through space. Do not let the zombies catch you! You can kill them with the backblast of your jetpack.</p>
     <p class="back"><a href="/posts/spaciez/">← Read about how SpacieZ was made</a></p>
+    <p class="rotate">Tip: turn your phone sideways for a bigger game view.</p>
     <iframe src="/webgl/spacez/index.html" title="SpacieZ game" allowfullscreen></iframe>
     <noscript><p>The game needs JavaScript to run.</p></noscript>
   </div>
@@ -16,4 +17,9 @@ import Base from '../../layouts/Base.astro';
   p { margin: 0 0 12px; color: var(--muted); }
   .back { font-size: 14px; }
   iframe { width: 100%; height: calc(100vh - 160px); min-height: 400px; border: 1px solid var(--border); border-radius: 8px; background: #000; }
+  .rotate { display: none; }
+  @media (max-width: 700px) and (orientation: portrait) {
+    .rotate { display: block; color: var(--text); }
+    iframe { height: auto; min-height: 0; aspect-ratio: 16 / 10; }
+  }
 </style>

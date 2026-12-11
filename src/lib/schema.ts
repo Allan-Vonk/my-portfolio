@@ -14,6 +14,8 @@ export function makePostSchema<I extends z.ZodTypeAny, F extends z.ZodTypeAny>(i
     type: z.enum(POST_TYPES),
     date: z.coerce.date(),
     banner: image().optional(),
+    /** CSS object-position for cropping the banner, e.g. 'center top'. */
+    bannerPosition: z.string().default('center 40%'),
     role: z.string().optional(),
     period: z.string().optional(),
     stack: z.array(z.string()).optional(),

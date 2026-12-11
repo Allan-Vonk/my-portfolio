@@ -3,20 +3,23 @@ interface Props { id: string; title: string }
 const { id, title } = Astro.props;
 const eid = encodeURIComponent(id);
 ---
-<a class="video" href={`https://www.youtube.com/watch?v=${eid}`} data-yt={id} data-title={title} target="_blank" rel="noopener" aria-label={`Play video: ${title}`}>
-  <img src={`https://i.ytimg.com/vi/${eid}/hqdefault.jpg`} alt="" loading="lazy" />
-  <span class="play" aria-hidden="true">▶</span>
-  <span class="cap">{title}</span>
-</a>
+<div class="video">
+  <a href={`https://www.youtube.com/watch?v=${eid}`} data-yt={id} data-title={title} target="_blank" rel="noopener" aria-label={`Play video: ${title}`}>
+    <img src={`https://i.ytimg.com/vi/${eid}/maxresdefault.jpg`} alt="" loading="lazy" onerror={`this.onerror=null;this.src='https://i.ytimg.com/vi/${eid}/hqdefault.jpg'`} />
+    <span class="play" aria-hidden="true">▶</span>
+    <span class="cap">{title}</span>
+  </a>
+</div>
 <style>
   .video { position: relative; display: block; aspect-ratio: 16 / 9; margin: 24px 0; border-radius: 6px; border: 1px solid var(--border); background: var(--bg2); overflow: hidden; color: var(--heading); }
-  .video:hover { text-decoration: none; }
+  .video a { position: absolute; inset: 0; color: inherit; }
+  .video a:hover { text-decoration: none; }
   .video :global(img), .video :global(iframe) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border: 0; }
   .play { position: absolute; inset: 0; display: grid; place-items: center; font-size: 44px; text-shadow: 0 2px 12px #000; }
   .cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 8px 12px; font-size: 13px; background: linear-gradient(transparent, #000a); }
 </style>
 <script>
-  document.querySelectorAll<HTMLAnchorElement>('a.video[data-yt]').forEach((a) => {
+  document.querySelectorAll<HTMLAnchorElement>('.video a[data-yt]').forEach((a) => {
     a.addEventListener('click', (e) => {
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
       e.preventDefault();
@@ -25,10 +28,7 @@ const eid = encodeURIComponent(id);
       f.title = a.dataset.title ?? 'Video';
       f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
       f.allowFullscreen = true;
-      const div = document.createElement('div');
-      div.className = a.className;
-      div.append(f);
-      a.replaceWith(div);
+      a.replaceWith(f);
     });
   });
 </script>

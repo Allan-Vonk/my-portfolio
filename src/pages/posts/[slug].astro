@@ -87,7 +87,7 @@ const statusColor = d.status === 'active' ? 'var(--active)' : 'var(--finished)';
   article { border-top: 1px solid var(--border); padding-top: 8px; }
   .stick { position: sticky; top: 72px; }
   @media (max-width: 900px) {
-    .wrap { grid-template-columns: 1fr; }
+    .wrap { grid-template-columns: minmax(0, 1fr); }
     .hero { height: 220px; }
     h1 { font-size: 30px; }
     .stick { position: static; }

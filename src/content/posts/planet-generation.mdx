@@ -6,7 +6,8 @@ type: personal
 fields: [game-dev, graphics]
 tags: [voxel, octree, procedural, burst]
 date: 2026-08-31
-banner: ./planet-generation/Marching_cubes_with_shader.png
+banner: ./planet-generation/planet-terrain-cave.jpg
+bannerPosition: center 65%
 period: Sep 2024 – Aug 2026
 stack: [C#, Unity, HLSL, Compute Shaders, Burst, Job System]
 source: https://github.com/Allan-Vonk/Planet-Generation
@@ -15,6 +16,10 @@ draft: false
 import basic from './planet-generation/Marching_cubes_basic.png';
 import smoothed from './planet-generation/Marching_cubes_Smoothed.png';
 import caves from './planet-generation/Marching_cubes_with_caves.png';
+import protoOrbit from './planet-generation/planet-proto-orbit.jpg';
+import protoLod from './planet-generation/planet-proto-lod-wireframe-orbit.jpg';
+import octree from './planet-generation/planet-octree-bounds.jpg';
+import rings from './planet-generation/planet-lod-rings-orbit.jpg';
 
 This is one project in two stages. The first was a Unity prototype that turned Perlin noise into a planet with marching cubes and an octree. It worked, but it hit a wall on CPU load, memory, visible seams between levels of detail, and no persistence. The second is a rewrite as a proper voxel terrain asset for the Unity Asset Store, built in Unity 6 around everything the prototype got wrong. The asset is not released yet, and the public repo linked on this page is the first stage.
 
@@ -43,6 +48,13 @@ Noise comes in layers, each with its own scale and amplitude, and the surface is
 
 By then my own goals file said what was wrong. The CPU was overloaded with chunk data, RAM was barely enough for the dynamic loading, edits had no persistence, and there were visible seams where chunks of different detail met. The seams needed the extended lookup table from the Transvoxel algorithm. Patching that into a prototype that was not built for it did not look like a good use of time, so I started over.
 
+<Gallery images={[
+  { src: protoOrbit, alt: 'The prototype planet from orbit, with a fine-detail patch in the middle, coarser rings around it and dark cracks where levels of detail meet' },
+  { src: protoLod, alt: 'Wireframe of the prototype planet coloured by octree level, with nested square patches of finer detail around the viewer' },
+]} />
+
+*The prototype from orbit. The dark lines are the seams: real gaps where chunks of different detail meet. On the right, the same planet coloured by level of detail.*
+
 ## Stage 2: a marching cubes terrain asset
 
 The second stage is a Unity 6 project for a voxel terrain asset, in the `MarchingCubesPlugin` repo. It builds on a C++ marching cubes and octree library I wrote earlier for a medical visualisation project. Instead of wrapping that library as a native plugin, I ported it to C# with Burst and the Job System. The C++ code is callback-driven, which would not cross a native boundary cheaply, and a native plugin also means shipping and supporting a binary per platform. The C++ library stays in the repo as a reference to test against.
@@ -61,9 +73,19 @@ Terrain is described by a `DensityProgram`, a flat array of blittable instructio
 
 The octree decides which chunks exist and at which size. A chunk manager streams them in around a viewer: density sampling runs on a background thread, meshing follows, and a budget limits how many chunks may start per update. The first profile of the planet preview showed 174.6 ms per frame, 96% of the frame, going into an all-pairs scan that enforces the 2:1 balance between neighbours. Replacing it with neighbour queries by key arithmetic brought it to 1.3 ms. Together with caching the desired leaf set, cold load of the planet preview went from 28.2 s to 2.7 s, and steady-state frame cost from 10.0 ms to 0.28 ms.
 
+<Gallery images={[
+  { src: octree, alt: 'Shaded planetoid overlaid with octree chunk boxes, small cyan cells near the viewer growing to large orange cells at the horizon' },
+  { src: rings, alt: 'The test planet from orbit as a dense wireframe, coloured in concentric patches by level of detail around the viewer' },
+]} />
+
+*Octree chunks around the viewer, and the resulting rings of detail seen from orbit. Cyan is the finest level.*
+
 ### Seams without holes
 
 Transvoxel puts a transition mesh on each face where a fine chunk touches a coarser one. My first version of it got most of the way and then rejected valid transition cells, leaving cracks. The fix came from writing the spec and the tests first. The tie predicate for a surface that lands exactly on a lattice point is defined in one place, edges are interpolated in an order derived from the edge itself and not from the table, and the per-cell filter and the "skirt" fallback were deleted, because a skirt that visually covers cracks makes the claim of being watertight unfalsifiable. The test scene went from 13 unclosed edges out of 559 to 0. Each chunk is now one object with up to seven sub-meshes: the regular cells plus one band per transitioning face.
+
+![Close-up wireframe where a fine cyan mesh meets a coarser green mesh, joined by a thin magenta transition strip with no gap](./planet-generation/planet-lod-transition-band.jpg)
+*Fine chunks in cyan, coarser ones in green. The thin magenta strips are the transition cells that close the seam.*
 
 ### No holes while the LOD changes
 
@@ -81,4 +103,4 @@ The C++ library dumps scalar grids and its output to fixture files (a sphere, a 
 
 ## What's next
 
-Basic editing already works (sphere and box CSG edits that remesh the affected chunks). The roadmap still has to deliver sparse per-chunk deltas, undo and save/load, then materials with a triplanar URP shader, demo scenes, documentation and the store page. The first stage's GPU ideas are on hold on purpose: Burst closes most of the gap at chunk scale, and colliders need the mesh on the CPU anyway, so GPU density generation is something I may add later.
+Basic editing already works (sphere and box CSG edits that remesh the affected chunks); the tunnel in the banner was dug that way. The roadmap still has to deliver sparse per-chunk deltas, undo and save/load, then materials with a triplanar URP shader, demo scenes, documentation and the store page. The first stage's GPU ideas are on hold on purpose: Burst closes most of the gap at chunk scale, and colliders need the mesh on the CPU anyway, so GPU density generation is something I may add later.

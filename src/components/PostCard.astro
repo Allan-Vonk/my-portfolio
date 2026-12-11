@@ -41,8 +41,8 @@ const edge = d.status === 'active' ? 'var(--active)' : 'var(--finished)';
   .pc { display: block; color: var(--text); background: var(--bg2); border: 1px solid var(--border); border-left: 4px solid var(--fc); border-radius: 8px; overflow: hidden; margin-bottom: 14px; transition: border-color .2s, transform .2s, box-shadow .2s; }
   .pc:hover { text-decoration: none; }
   .pc.hide { display: none !important; }
-  .bn { height: 56px; overflow: hidden; border-bottom: 1px solid var(--border); transition: height .4s ease; }
-  .bn :global(img) { width: 100%; height: 260px; object-fit: cover; display: block; filter: saturate(.55) brightness(.7); transition: filter .4s; }
+  .bn { position: relative; height: 56px; overflow: hidden; border-bottom: 1px solid var(--border); transition: height .4s ease; }
+  .bn :global(img) { position: absolute; top: 50%; left: 0; transform: translateY(-50%); width: 100%; height: 260px; object-fit: cover; display: block; filter: saturate(.55) brightness(.7); transition: filter .4s; }
   .pc:focus-visible { border-color: var(--fc); box-shadow: 0 0 0 1px var(--fc), 0 12px 30px -16px var(--fc); transform: translateY(-2px); }
   .pc:focus-visible .bn { height: 220px; }
   .pc:focus-visible .bn :global(img) { filter: none; }

@@ -1,0 +1,89 @@
+---
+title: Blueprint Parser
+summary: Turning a photo or scan of a floor plan into walls and walking routes. It started as a headless Unity server in Docker. Now it's a GPU service where an 8K plan parses in 42 ms.
+status: active
+type: personal
+fields: [backend, graphics]
+tags: [cuda, image-processing, pathfinding, docker]
+date: 2026-10-01
+banner: ./blueprint-parser/route-distance.jpg
+bannerPosition: center 50%
+period: Oct 2024 – Oct 2026
+stack: [Python, CuPy, CUDA, FastAPI, nvImageCodec, Docker, C#, Unity]
+source: https://github.com/Allan-Vonk/Unity-Blueprint-Parser
+draft: false
+---
+
+You upload a floor plan, which can be a scan, a phone photo or an export from a drawing program. The service finds the walls and can then plan walking routes through the building: from this door to that room, without walking through walls or cutting corners.
+
+I've built it twice. The first version was a headless Unity build inside Docker. The second is a Python service with my own CUDA kernels, and parsing an 8K plan now takes 42 ms on my RTX 3080.
+
+![The old Unity pipeline above, the new GPU service below](./blueprint-parser/pipeline-then-now.svg)
+*The 2024 Unity server above, the 2026 GPU service below.*
+
+## Version one: a Unity server
+
+In October 2024 I wanted to try something odd: use Unity as a backend. Unity already decodes images and has textures, compute shaders and a math library. A headless Linux build in a Docker container could serve all of that over HTTP.
+
+It worked, with a few tricks:
+
+- **A queue onto the main thread.** An `HttpListener` takes requests on its own thread, but Unity only lets you create textures on the main thread. Every request became a task in a concurrent queue, and `Update()` emptied that queue each frame.
+- **Brightness threshold.** A pixel counted as a wall when it was darker than the image's average brightness plus an offset you passed in.
+- **Erode, then dilate.** A 3×3 kernel removed text and specks, then grew the walls back.
+- **Distance maps in a PNG.** The route endpoint flood-filled the free space from the start point. The distances were `uint` values, which don't fit in one image channel, so I spread each 32-bit number over the R, G, B and A bytes of a PNG.
+
+The roadmap had compute shaders and real pathfinding on it, but I stopped before either. Parsing ran on the CPU, and the route endpoint only returned the distance map with a straight line from start to end. The bigger problem was the cleanup itself.
+
+![Left: the old 3×3 erode and dilate removed every thin wall. Right: removing small blobs keeps them all](./blueprint-parser/cleanup-compare.jpg)
+*The same synthetic plan. Left: one pass of 3×3 erode and dilate, as in the Unity version. Right: the new cleanup. Erosion lost 26% of the real wall pixels, including every 1–3 px interior wall. The new cleanup lost none.*
+
+Erosion can't tell a thin wall from text, so it removes both. On real drawings the interior walls are often the thinnest lines on the page.
+
+## Version two: correct first, then fast
+
+When I came back to it in 2026, I started with a slow reference version in NumPy and SciPy and wrote down the rules it follows:
+
+1. Decode to 8-bit grayscale. Transparent pixels count as paper.
+2. Pick the wall threshold automatically with **Otsu's method** on the 256-bin histogram, so there is no offset to tune per image.
+3. Remove text, dimension marks and scanner dust by **blob size**: label the 8-connected wall components and drop the ones smaller than 64 px. A wall is long, so it survives however thin it is.
+4. Close small gaps from JPEG compression with a 3×3 closing, treating the border as paper so no walls appear along the edge.
+
+That reference is slow: 101 ms for a 2K plan, 378 ms at 4K and 1.8 s at 8K. Its job is to be the test oracle: the GPU version has to produce exactly the same mask, bit for bit, from the same grayscale image.
+
+![Input plan, raw threshold with text and dust, and the cleaned wall mask](./blueprint-parser/parse-steps.jpg)
+*From left to right: the input with room labels and scanner dust, the raw Otsu threshold, and the final wall mask.*
+
+The service is FastAPI. You upload a plan once and get an id back. The mask stays in an LRU store, so asking for ten routes doesn't mean sending the image ten times, which the Unity version did. Errors come back as JSON, and Prometheus metrics show where the time goes.
+
+## The GPU pipeline
+
+Each step from the reference became a CuPy kernel:
+
+- **Decode** with nvImageCodec, straight into GPU memory.
+- **Histogram and Otsu.** A plan is mostly paper, so thousands of threads try to add to the same few bins. Threads in a warp that hold the same value find each other with `__match_any_sync` and add once together. Otsu then runs as a single thread on the GPU, because 256 bins is too little work to split up. The kernels are compiled with `--fmad=false`, so the float64 maths rounds exactly like NumPy's and the threshold matches the reference.
+- **Connected components with lock-free union-find.** Every wall pixel joins its west, north-west, north and north-east neighbours. Once every pixel has done that, all eight directions are covered. A compress pass then points every pixel straight at its root and counts component sizes on the way, with one atomic add per group of matching lanes. A last pass erases components under 64 px.
+- **Closing.** A square closing splits into four one-dimensional passes: dilate rows, dilate columns, erode rows, erode columns.
+
+![Timing per stage for an 8K JPEG, and GPU versus CPU totals](./blueprint-parser/gpu-timings.svg)
+
+On an 8K JPEG the whole parse takes **42 ms** (median of 60 runs), about 43× faster than the reference. Most of that time is decoding, not my kernels: thresholding, labelling and closing together take about 11 ms. PNG is the weak spot. nvImageCodec decodes PNG on the CPU, so an 8K PNG takes around 470 ms. For big plans, JPEG is the format to send.
+
+The biggest lesson was about memory, not kernels. My first version allocated new scratch buffers for every parse, about 256 MB at 8K, and that alone doubled the labelling time. Keeping the buffers between requests fixed it. Inside the running service there are still some allocation spikes: at the 95th percentile a parse took about 54 ms, just over my 50 ms target.
+
+## Routing
+
+A route is planned on a navigation grid, not on raw pixels:
+
+- **Max pooling.** Above 4096 px the mask is shrunk by 2. A cell is blocked if any pixel in it is a wall, so a 1 px wall never disappears.
+- **Clearance.** Cells too close to a wall are blocked too, so routes don't scrape along walls.
+- **No corner cutting.** Moves are 8-way, but a diagonal step is only allowed when the whole 2×2 block it crosses is free. Otherwise a route could slip through a gap between two diagonal pixels.
+- **String pulling.** The grid path is jagged, so I keep stretching each straight segment while it still has line of sight.
+
+![A route through the plan, and the distance map from the start point](./blueprint-parser/route-distance.jpg)
+*Left: the grid path (grey) and the string-pulled route (green), which went from 797 grid steps to 7 waypoints. Right: distance from the start through the free space. Each closed room is a dead end in the colours.*
+
+## What's still open
+
+Routing still runs on the CPU reference: about 1.1 s per route on a 2K or 4K plan and 4.6 s at 8K. The next phase moves it to the GPU. The plan is 32×32 tiles that relax distances in shared memory until they settle, with chamfer weights (5 straight, 7 diagonal) so everything stays in integers. After that come CUDA graphs to cut launch overhead, and doors or furniture that can move without re-parsing the whole plan.
+
+I used Claude Code to help set up the reference and the HTTP service around the GPU work. The kernels and the performance work are mine. The new service isn't public yet. The source link goes to the original Unity version.

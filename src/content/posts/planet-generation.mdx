@@ -8,7 +8,7 @@ tags: [voxel, octree, procedural, burst]
 date: 2026-08-31
 banner: ./planet-generation/planet-terrain-cave.jpg
 bannerPosition: center 65%
-period: Sep 2024 – Aug 2026
+period: Dec 2022 – Aug 2026
 stack: [C#, Unity, HLSL, Compute Shaders, Burst, Job System]
 source: https://github.com/Allan-Vonk/Planet-Generation
 draft: false
@@ -20,6 +20,26 @@ import protoOrbit from './planet-generation/planet-proto-orbit.jpg';
 import protoLod from './planet-generation/planet-proto-lod-wireframe-orbit.jpg';
 import octree from './planet-generation/planet-octree-bounds.jpg';
 import rings from './planet-generation/planet-lod-rings-orbit.jpg';
+import h01 from './planet-generation/history-01-2023-first-planet.jpg';
+import h02 from './planet-generation/history-02-2024-gpu-noise.jpg';
+import h03 from './planet-generation/history-03-2025-bigger-planet.jpg';
+import h04 from './planet-generation/history-04-proto-edit-before.jpg';
+import h05 from './planet-generation/history-05-proto-edit-after.jpg';
+import h06 from './planet-generation/history-06-proto-edit-wire.jpg';
+import h07 from './planet-generation/history-07-first-mesh.jpg';
+import h08 from './planet-generation/history-08-seam-scene.jpg';
+import h09 from './planet-generation/history-09-streaming.jpg';
+import h10 from './planet-generation/history-10-octree-lod.jpg';
+import h11 from './planet-generation/history-11-lod-unity-editor.jpg';
+import h12 from './planet-generation/history-12-crack-none.jpg';
+import h13 from './planet-generation/history-13-crack-partial.jpg';
+import h14 from './planet-generation/history-14-crack-fixed.jpg';
+import h15 from './planet-generation/history-15-edit-before.jpg';
+import h16 from './planet-generation/history-16-edit-subtract.jpg';
+import h17 from './planet-generation/history-17-edit-add.jpg';
+import h18 from './planet-generation/history-18-planet.jpg';
+import h19 from './planet-generation/history-19-planet-lod.jpg';
+import h20 from './planet-generation/history-20-planet-ground.jpg';
 
 This is one project in two stages. The first was a Unity prototype that turned Perlin noise into a planet with marching cubes and an octree. It worked, but it hit a wall on CPU load, memory, visible seams between levels of detail, and no persistence. The second is a rewrite as a proper voxel terrain asset for the Unity Asset Store, built in Unity 6 around everything the prototype got wrong. The asset is not released yet, and the public repo linked on this page is the first stage.
 
@@ -69,6 +89,12 @@ Early on I replaced my own classic table with Eric Lengyel's Transvoxel tables, 
 
 Terrain is described by a `DensityProgram`, a flat array of blittable instructions run by a small stack machine. That shape can be authored in the editor and also evaluated inside Burst, which a graph of managed objects or a delegate per node cannot. It has noise, locals, planar noise and domain warping. In the editor you build it either as a layer stack or as a node graph with previews. Evaluation is a pure function of position, so every sampling thread can call it, and it is bit-deterministic. That matters because a coarse chunk and the fine chunk next to it must agree exactly where their samples coincide, or the seam tables crack in ways they cannot detect. I also measured Unity's `cnoise` at 2417 ns per call under Mono against 205 ns for a scalar Perlin, and switched, since density is also evaluated from managed code.
 
+![The density graph editor window: noise nodes for a continent mask, mountain ranges and detail, each with a small greyscale preview, wired through a remap, a multiply and an add into a height output](./planet-generation/density-graph-window.png)
+*The density graph window with the example mountain graph. A low-frequency mask decides where the ranges go, and a detail layer is added on top. Every node previews its own output, and the status bar shows what the graph compiled to: 27 instructions and 11 noise evaluations per sample.*
+
+![A wide mountain landscape of sharp ridges fading into haze](./planet-generation/history-graph-terrain.jpg)
+*The terrain that graph produces.*
+
 ### Octree, streaming and LOD
 
 The octree decides which chunks exist and at which size. A chunk manager streams them in around a viewer: density sampling runs on a background thread, meshing follows, and a budget limits how many chunks may start per update. The first profile of the planet preview showed 174.6 ms per frame, 96% of the frame, going into an all-pairs scan that enforces the 2:1 balance between neighbours. Replacing it with neighbour queries by key arithmetic brought it to 1.3 ms. Together with caching the desired leaf set, cold load of the planet preview went from 28.2 s to 2.7 s, and steady-state frame cost from 10.0 ms to 0.28 ms.
@@ -94,6 +120,65 @@ A settled scene can be watertight and still show holes mid-transition. Flying th
 ### Testing against the reference
 
 The C++ library dumps scalar grids and its output to fixture files (a sphere, a torus and a noise field), and the C# port is tested against them: watertightness, surface area, and every vertex re-sampling near the isosurface. My classic marching cubes gives 3512 triangles on the sphere against the reference's 10416, because the reference uses marching tetrahedra, so the comparison is geometric and not byte-exact. A separate byte-exact snapshot guards against silent changes of the C# output, and I confirmed it fails when I corrupt a line of it. The suite now has 160 tests, including planet-scale ones for cold start and flight.
+
+## How it got here
+
+To show the progress I went back through both repos, checked out old commits and rendered each one as it was. The LOD, seam and editing pictures of the second stage use one test terrain, and each comparison keeps the same camera, so what changes between them is the code.
+
+### The prototype, 2023 to 2025
+
+<Gallery images={[
+  { src: h01, alt: 'A lumpy, smooth grey-green planet from the first version', caption: 'Feb 2023. The first planet, all on the CPU.' },
+  { src: h02, alt: 'A spiky planet with floating bits of rock around it', caption: 'Oct 2024. Noise on the GPU, and far too much of it.' },
+  { src: h03, alt: 'A large, round planet with fine surface relief', caption: 'Jan 2025. Ten times bigger.' },
+]} />
+
+The LOD falloff settings from January 2025 also did their job. From the same spot above the same planet, the number of chunks went from 232 to 127.
+
+The last prototype commit is called "Semi working terrain editing", and that is accurate. The brush writes values into single grid points and never blends them with the terrain around it, so instead of a hill you get a chunky blob.
+
+<Gallery images={[
+  { src: h04, alt: 'Smooth green hills before editing', caption: 'Before' },
+  { src: h05, alt: 'The same hills with a blocky lump of terrain sticking out', caption: 'After five brush strokes' },
+  { src: h06, alt: 'Wireframe of the lump, with coarse triangles that do not blend into the hills', caption: 'The same edit in wireframe' },
+]} />
+
+### The terrain asset, August 2026
+
+<Gallery images={[
+  { src: h07, alt: 'A sphere meshed with marching cubes, with visible triangles', caption: '11 Aug. First mesh from the new project.' },
+  { src: h08, alt: 'A sphere split into a fine blue part, a coarse green part and a pink strip joining them', caption: '12 Aug. Test scene for one LOD seam. Pink is the transition strip.' },
+  { src: h09, alt: 'A square patch of terrain in one uniform wireframe density', caption: '12 Aug. Chunks stream in, all at one size.' },
+]} />
+
+<Gallery images={[
+  { src: h10, alt: 'Wireframe terrain in nested colour patches, finest in the middle', caption: '12 Aug. The octree picks the chunk size.' },
+  { src: h11, alt: 'Unity scene view of white terrain in wireframe, with darker patches of finer triangles around a small ball', caption: 'In the Unity editor, with the ball I rolled around to trigger LOD changes.' },
+]} />
+
+Then came the seams. These three are the same LOD border, with a bright pink background that only shows where the mesh is open. In a top-down view of the whole area, 1012 pixels of pink came through at first, then 310 with the early transition strips, and then none. That was this view only: my tests still found 13 open edges elsewhere, and those took until the end of August.
+
+<Gallery images={[
+  { src: h12, alt: 'Fine and coarse wireframe meeting with thin pink gaps along the whole border', caption: '12 Aug. No transition cells, cracks along the border.' },
+  { src: h13, alt: 'The same border with part of the gaps closed and one larger pink gap left', caption: '14 Aug. Strips in, but valid cells get rejected.' },
+  { src: h14, alt: 'The same border fully closed', caption: '14 Aug, later. Closed.' },
+]} />
+
+Editing came back on the same day, this time as shapes combined with the density field instead of loose grid points. It blends into the terrain, works for digging and building, and the chunks around it remesh with the right level of detail.
+
+<Gallery images={[
+  { src: h15, alt: 'A bare hillside', caption: 'Before' },
+  { src: h16, alt: 'The hillside with a round crater and a square pit cut into it', caption: 'A sphere and a box subtracted' },
+  { src: h17, alt: 'The same hillside with an arch of added terrain over the crater', caption: 'An arch added on top' },
+]} />
+
+By the end of that day it ran on a planet with a 50 km radius. The rest of August went into the density graph, the watertight seams and the hole-free LOD changes described above.
+
+<Gallery images={[
+  { src: h18, alt: 'A grey planet lit from one side, with more detail in the middle', caption: '14 Aug. The 50 km planet from orbit.' },
+  { src: h19, alt: 'The planet in wireframe, coloured in nested patches by level of detail', caption: 'The same view by level of detail.' },
+  { src: h20, alt: 'Rolling terrain with a curved horizon', caption: 'Close to the surface, with the horizon curving.' },
+]} />
 
 ## Challenges
 

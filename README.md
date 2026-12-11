@@ -7,7 +7,7 @@ Source for https://allanvonk.nl. An [Astro](https://astro.build) site (Markdown/
 ```sh
 npm install
 npm run dev        # local dev server
-npm run check      # pre-commit sanity: astro build + tests
+npm run check      # build + tests (use `npx astro check` for type checking)
 npm run preview    # serve the production build
 ```
 
@@ -47,6 +47,7 @@ Set `cvUrl` in `src/config.ts`. The button is hidden while it is empty.
 
 ## Go-live checklist
 
-1. Switch *Settings → Pages → Source* to *GitHub Actions*. Pages keeps serving the last published version until a new deployment lands, so the live site stays up.
-2. Merge `redesign/astro` into `main`. The workflow builds and deploys.
-3. Check that https://allanvonk.nl, a post page, `/play/spaciez/` and an old `/pages/*.html` redirect all work. If anything is wrong, revert the merge and re-run the workflow.
+1. Confirm content: replace the `# TODO: confirm` dates in src/content/posts/*.mdx with real dates and check the About page wording (e.g. which study year you're in).
+2. Switch *Settings → Pages → Source* to *GitHub Actions*. Pages keeps serving the last published version until a new deployment lands, so the live site stays up.
+3. Merge `redesign/astro` into `main`. The workflow builds and deploys.
+4. Check that https://allanvonk.nl, a post page, `/play/spaciez/` and an old `/pages/*.html` redirect all work. If anything is wrong, revert the merge and re-run the workflow.

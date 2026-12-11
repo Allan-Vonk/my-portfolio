@@ -1,9 +1,10 @@
 ---
 interface Props { id: string; title: string }
 const { id, title } = Astro.props;
+const eid = encodeURIComponent(id);
 ---
-<a class="video" href={`https://www.youtube.com/watch?v=${id}`} data-yt={id} data-title={title} target="_blank" rel="noopener" aria-label={`Play video: ${title}`}>
-  <img src={`https://i.ytimg.com/vi/${id}/hqdefault.jpg`} alt="" loading="lazy" />
+<a class="video" href={`https://www.youtube.com/watch?v=${eid}`} data-yt={id} data-title={title} target="_blank" rel="noopener" aria-label={`Play video: ${title}`}>
+  <img src={`https://i.ytimg.com/vi/${eid}/hqdefault.jpg`} alt="" loading="lazy" />
   <span class="play" aria-hidden="true">▶</span>
   <span class="cap">{title}</span>
 </a>
@@ -17,9 +18,10 @@ const { id, title } = Astro.props;
 <script>
   document.querySelectorAll<HTMLAnchorElement>('a.video[data-yt]').forEach((a) => {
     a.addEventListener('click', (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
       e.preventDefault();
       const f = document.createElement('iframe');
-      f.src = `https://www.youtube-nocookie.com/embed/${a.dataset.yt}?autoplay=1`;
+      f.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(a.dataset.yt ?? '')}?autoplay=1`;
       f.title = a.dataset.title ?? 'Video';
       f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
       f.allowFullscreen = true;

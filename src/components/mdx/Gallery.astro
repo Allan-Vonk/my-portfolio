@@ -16,7 +16,7 @@ const { images } = Astro.props;
 <style>
   .gal { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 24px 0; }
   figure { margin: 0; }
-  .gal :global(img) { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+  .gal :global(img) { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; }
   figcaption { font-size: 13px; color: var(--muted); margin-top: 6px; text-align: center; }
   @media (max-width: 600px) { .gal { grid-template-columns: repeat(2, 1fr); } }
 </style>

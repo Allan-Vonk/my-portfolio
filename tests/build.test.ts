@@ -77,6 +77,19 @@ describe('post page', () => {
   });
 });
 
+function htmlFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory() ? htmlFiles(`${dir}/${e.name}`) : e.name.endsWith('.html') ? [`${dir}/${e.name}`] : [],
+  );
+}
+
+describe('drafts', () => {
+  it('no html file under dist mentions a draft post', () => {
+    dist('index.html');
+    for (const f of htmlFiles('dist')) expect(readFileSync(f, 'utf8'), f).not.toContain('sensiks-media-platform');
+  });
+});
+
 describe('other pages', () => {
   it('field page exists for a field with published posts', () => {
     expect(existsSync('dist/fields/game-dev/index.html')).toBe(true);

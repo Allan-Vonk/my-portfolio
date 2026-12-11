@@ -6,6 +6,8 @@ type: school
 fields: [graphics]
 tags: [cpp, isosurface, octree, medical]
 date: 2026-06-23
+banner: ./vein-marching-cubes/vessel-isosurface.png
+bannerPosition: center 60%
 role: Marching cubes, octree and renderer in C++
 period: Mar – Jun 2026
 stack: [C++20, raylib, rlgl, Assimp, CMake]
@@ -38,6 +40,9 @@ I did not use the classic 256-case lookup tables. Each voxel cube is split into 
 
 Edge crossings are placed by linear interpolation between the two corner values.
 
+![Close-up wireframe of a vessel mesh showing a dense, irregular triangulation of the tube surface and a fork](./vein-marching-cubes/wireframe-mesh.png)
+*Triangle edges of an extracted surface. The vessels in these renders are synthetic test data, not a scan.*
+
 ## Two passes, no locks
 
 `ExtractIsosurface` runs in two threaded passes over slices of z:
@@ -59,6 +64,9 @@ Each leaf box is then resampled to a small fixed grid (5×5×5 by default, confi
 
 Depth is adjustable at runtime (keys 4/5), and pressing `0` draws the surviving leaf boxes as wireframes. That overlay made it easy to check that the octree was hugging the vein instead of the whole volume.
 
+![Orange octree leaf boxes wrapped tightly around a red branching vessel mesh, with no boxes in the empty space between branches](./vein-marching-cubes/octree-leaf-boxes.png)
+*Octree leaves only exist where there is surface. At this depth the thinnest tips already lose detail.*
+
 ## Normals and drawing
 
 The mesh is a plain triangle list with no shared vertices. I did not weld vertices, which I would change first if I did this again: it would cut memory and allow smooth normals from mesh connectivity.
@@ -68,6 +76,9 @@ Instead, normals come from the data. For each vertex I take central differences 
 Drawing goes through raylib's `rlgl` layer. Each vertex is shaded on the CPU with two-sided Blinn-Phong (absolute dot products, since triangle winding is not consistent between tetrahedra) and pushed with `rlColor4ub` and `rlVertex3f`. The iso value is stepped with `[` and `]`, and every change triggers a fresh extraction, so you can step through thresholds while orbiting with a free camera.
 
 The finished mesh can be exported to OBJ, STL, PLY and FBX through Assimp, behind a small exporter interface.
+
+![Side by side comparison of the same synthetic vessel field: at a low iso value the branches are thin and the finest ones break apart, at a high iso value they are thick and blunt](./vein-marching-cubes/iso-low-vs-high.jpg)
+*The same field at a low iso value (left) and a high one (right).*
 
 ## What did not work
 

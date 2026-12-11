@@ -6,6 +6,8 @@ type: personal
 fields: [ai, backend]
 tags: [llm, agents, ttrpg]
 date: 2026-10-10
+banner: ./local-ai-tavern/play-screen.png
+bannerPosition: center top
 period: Oct 2026
 stack: [Python, FastAPI, SQLModel, SQLite, Ollama, Svelte, Docker]
 languages: { Python: 95, Svelte: 5 }
@@ -31,6 +33,8 @@ The spec opens with one sentence that I kept designing against: the database is 
 - **Svelte UI.** A hub, the play screen, and an admin console with the full world state, the event log and a turn inspector showing every prompt, tool call, result and timing.
 - **Benchmark.** `tools/bench/gm_bench.py` runs 13 scored scenarios against any model.
 - **Docker.** A two-stage image (Node builds the frontend, Python serves it) that talks to the Ollama already running on the host.
+
+![The play screen of Local AI Tavern: narration, a failed Persuasion check card (7 vs DC 15) and a quoted line from a stranger in a too-good coat](./local-ai-tavern/play-screen.png)
 
 ## How a turn works
 
@@ -71,15 +75,22 @@ def _too_similar(line: str, earlier: list[str]) -> bool:
 If a reply is too close to an earlier line it gets one retry, then silence. NPCs use the player character's name only after they have been told it.
 - **Dialogue written by the narrator.** The narrator was inventing speech. It now writes narration only, a streaming filter drops any sentence containing quoted speech, and the NPC agents' lines are inserted verbatim at `{{Name}}` placeholders. Dialogue comes only from NPC agents.
 
+![The admin turn inspector showing the referee's JSON plan, two NPC agent replies with opinion changes, and the engine's dice roll](./local-ai-tavern/turn-inspector.png)
+*Every turn can be inspected: the referee's plan, each NPC's reply and the engine calls.*
+
 ## NPC memory and opinions
 
 Every NPC has a profile (personality, voice, motivations, secrets) and an opinion of the player on four axes: trust, affection, fear and respect, each from -100 to 100. The model proposes changes, but the engine clamps each one by the importance of the event, so small talk can move an axis by at most 5 and a life-or-death moment by at most 40. Attitude (hostile to devoted) is derived from the axes and mapped onto the SRD's hostile, indifferent and friendly attitudes for Influence checks. Every NPC present in a scene also stores a memory of what it perceived and what was said, and the most recent ones go into that NPC's prompt and nobody else's.
+
+![The People panel listing the barkeep and the stranger with their attitude, and an expanded card showing why the stranger trusts the player slightly more](./local-ai-tavern/people-panel.png)
 
 ## Challenges
 
 - **Small local models.** The default is `qwen3:8b` on a 10 GB GPU. Forcing structure (schemas, narrow prompts per role) mattered more than prompt wording. One shared model for all roles is the default, because swapping models on that GPU costs far more than an extra call. Per-role overrides exist if I want to try a different model for the narrator.
 - **Measuring instead of guessing.** The benchmark replays scenarios such as pickpocketing, persuading a guard, jumping into a cellar and an ultimatum, scores them from the tool calls and database state, and writes a report with every narration so I can read them. It also includes a stalled conversation taken from a real playtest.
 - **A lot of rules data.** The conversion ran in batches with validators and tests (14 test files) so errors in the data surfaced as failures rather than as strange rulings in play.
+
+![An NPC agent's full prompt in the turn inspector, including its profile, memories, and the retry message from the repetition guard](./local-ai-tavern/npc-prompt.png)
 
 ## What I learned
 

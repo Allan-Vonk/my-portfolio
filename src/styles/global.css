@@ -19,7 +19,7 @@ body {
 }
 a { color: var(--link); text-decoration: none; }
 a:hover { text-decoration: underline; }
-img { max-width: 100%; }
+img { max-width: 100%; height: auto; }
 .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
 .container { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
 
@@ -34,6 +34,7 @@ img { max-width: 100%; }
 .prose blockquote { margin: 0 0 16px; padding: 0 16px; border-left: 4px solid var(--border); color: var(--muted); }
 .prose video { display: block; width: 100%; height: auto; border-radius: 6px; border: 1px solid var(--border); margin: 0 0 16px; background: #000; }
 .prose img { border-radius: 6px; border: 1px solid var(--border); display: block; }
+.prose p > img + em { display: block; margin-top: 8px; font-size: 14px; color: var(--muted); }
 .prose table { border-collapse: collapse; margin: 0 0 16px; display: block; overflow: auto; }
 .prose th, .prose td { border: 1px solid var(--border); padding: 6px 13px; }
 .prose th { background: var(--bg2); color: var(--heading); }

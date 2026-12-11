@@ -6,8 +6,8 @@ type: personal
 fields: [game-dev, graphics]
 tags: [parallax, shaders, urp, baking]
 date: 2026-10-08
-banner: ./depth-panorama-impostors/tower-atlas-albedo.jpg
-bannerPosition: center top
+banner: ./depth-panorama-impostors/scene-banner.jpg
+bannerPosition: center 45%
 role: Solo project
 period: Oct 2026
 stack: [Unity 2022.3, URP, HLSL, C#]
@@ -26,7 +26,7 @@ A skybox is free to render, but it has no parallax: step sideways and the mounta
 - **Impostors**: an editor window that bakes any object into an atlas of views, and a shader that draws it as one camera-facing quad with a blend of the three nearest views.
 - **ImpostorPlayArea**: a small component holding the box the camera can be in. Both systems use it.
 
-The test scene (`Depthj`) uses a stock asset pack as scenery. The code, shaders and baked atlases are mine.
+I tested in two scenes: a small one of my own (`Depthj`) and the demo town from a stock asset pack, which is what the town screenshots show. The town models are not mine; the code, shaders and bakes are.
 
 ## The play area
 
@@ -36,7 +36,7 @@ The test scene (`Depthj`) uses a stock asset pack as scenery. The code, shaders 
 public Vector3[] SamplePoints(int perAxis = 9) { /* grid of perAxis^3 points through the box */ }
 ```
 
-In the test scene it is 8.6 × 2 × 8.4 units. Everything outside what that box can see is wasted memory, so both techniques bake only for it.
+In the small test scene it is 8.6 × 2 × 8.4 units. Everything outside what that box can see is wasted memory, so both techniques bake only for it.
 
 ## Depth panorama: how it works
 
@@ -62,6 +62,12 @@ weights = float4(1.0 - fs.x, fs.x - fs.y, fs.y - fs.z, fs.z);
 
 Because the shader finds an actual 3D point, moving the camera inside the play area gives true parallax, not a rotating image.
 
+![Two views of the town square from opposite sides of the play area: the cypress tree shifts against the buildings behind it and a near house comes into view on the right](./depth-panorama-impostors/parallax-left-right.jpg)
+*Same rotation, camera moved sideways through the play area. Everything here is the panorama, not the original meshes.*
+
+![The same town square from one camera, left drawn from the real meshes, right from the baked depth panorama](./depth-panorama-impostors/panorama-off-vs-on.jpg)
+*Real scenery (left) against the panorama (right). The panorama is softer, with thin outlines at some silhouettes. The sky colour differs because the bake stored its own sky, and the small cypress only exists in the bake.*
+
 ## Impostors: how they work
 
 `ImpostorBaker` (the biggest file, ~51 KB) captures an object from a grid of directions. Each view is an orthographic render of albedo, object-space normal and signed depth into an atlas. At runtime the shader builds a quad through the object's bounds centre that faces the camera, picks the grid cell containing the view direction, and blends the three frames of the triangle it falls in.
@@ -72,6 +78,9 @@ The depth stored per frame is what gives these impostors parallax within the qua
 float depth = (nrm.a * 2.0 - 1.0) * _Radius;
 position += (planePoint + dir * depth) * wa;
 ```
+
+![Two alien planter pots, on the left as real meshes with shadows, on the right as baked impostors with the same shape but blockier edges and no shadow](./depth-panorama-impostors/impostor-vs-mesh.jpg)
+*Far closer than an impostor should ever be seen: the silhouette holds up, but edges turn blocky and the shadow is gone.*
 
 That reconstructed position is used for lighting (the normal atlas plus URP's main and additional lights) and optionally for per-pixel depth.
 

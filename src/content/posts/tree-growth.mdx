@@ -1,0 +1,122 @@
+---
+title: Growing Trees from Field Data
+summary: A Unity tool that grows a tree year by year, from buds, light and a growth budget fitted on 375,000 measured trees. The crown shape is never drawn. It comes out of the simulation.
+status: active
+type: personal
+fields: [graphics, game-dev]
+tags: [procedural, simulation, statistics, unity]
+date: 2026-12-13
+banner: ./tree-growth/banner.jpg
+bannerPosition: center 45%
+period: Dec 2026 – now
+stack: [C#, Unity 6, URP, Python, NumPy, SciPy, pandas]
+draft: false
+---
+import p0 from './tree-growth/preset-0.jpg';
+import p1 from './tree-growth/preset-1.jpg';
+import p2 from './tree-growth/preset-2.jpg';
+import p3 from './tree-growth/preset-3.jpg';
+import p4 from './tree-growth/preset-4.jpg';
+import p5 from './tree-growth/preset-5.jpg';
+
+Most procedural trees start with a shape: draw a cone or a dome, fill it with branches. My first version of this tool did that too, and the results looked like it. Crowns were flat on top where the envelope ended, and they were rounded where no real tree is rounded.
+
+So I started over from a different rule: **the crown is an output, not an input.** You set the climate and the age. The tool grows a tree year by year from buds, light and a growth budget, and the shape comes out of that. How tall the tree may get each year comes from statistics on real trees.
+
+This post covers the broadleaf (angiosperm) side of the tool: where the numbers come from and how the growth is simulated.
+
+![From field data to a growing tree: statistics offline in Python, then a yearly growth loop in Unity](./tree-growth/data-to-growth.svg)
+
+## The data: 375,000 measured trees
+
+The base is the data archive of Jucker et al. (2025): about 375,000 trees with stem diameter, height and crown width, and a species table of 1,914 species with each species' climate: aridity, mean temperature, rainfall seasonality, tree cover, burned area and wind speed. The species values are standardised to a tree of 30 cm diameter (h30 and cd30), so species of different sizes can be compared.
+
+All the statistics run offline in Python, and Unity only reads the result as JSON:
+
+- **Tree types by clustering.** K-means on log height, log crown width, crown shape and the six climate values groups the species into types. The silhouette score is only about 0.33, so the types overlap, which is why the tool blends them instead of picking one.
+- **Climate per type.** Each type keeps the mean and covariance of its species' climate. When you move the sliders, the tool computes the **Mahalanobis distance** to every type and weights each one by exp(−d²/2). A climate halfway between two types gets a tree halfway between them.
+- **How climate changes size.** Per type, an ordinary least-squares regression of ln h30 and ln cd30 on the six standardised climate predictors, with p-values. In the temperate deciduous type, for example, tree cover has a clear positive effect on height (p ≈ 0.0002), and aridity has none (p ≈ 0.33). Types with fewer than 30 species fall back to their median.
+- **Size against diameter.** Height follows a Michaelis–Menten curve H = h_max·D / (a + D), fitted in log space so tall and short trees weigh equally. Crown width follows a power law CD = b·D^c.
+
+![Height and crown width against stem diameter for the temperate deciduous type](./tree-growth/size-curves.svg)
+*The fitted curves of one type, with the middle 80% of its species at 30 cm.*
+
+One thing the data doesn't have is age. Diameter growth per year is a literature value, labelled as an approximation, and it turns age into diameter and diameter into a target height H(t).
+
+## A budget, not a shape
+
+That target height is the only size the simulation is told. Each year, the tool solves a growth budget so that the tree's **highest live point** rises by ΔH = H(t) − H(t−1). It tracks the top, not a "leader" branch, so trees whose main stem hands over to a side shoot don't get forced into a spire. The factor can change by at most ×0.25 to ×4 per year. When even that isn't enough, for example in deep shade, the tree simply stays shorter than the curve.
+
+Crown width, crown depth and branch counts are never targeted. They come out of how the budget is spent, and a probe tool compares them with the data afterwards. Nothing is ever rescaled to fit.
+
+## Light
+
+Each year starts with light. Every leafy shoot casts shade into a voxel grid, in a pyramid below it that fades with depth (Palubicki et al. 2009). That only reaches a metre or two. Light from higher up passes through the crown's own leaves, following Beer–Lambert with k = 0.7, the measured value for fully leafed broadleaf canopies.
+
+![Shade pyramid in the near field, Beer–Lambert through the leaves in a sky cone above](./tree-growth/light.svg)
+
+Both lookups are cheap. The pyramid is read from summed-area tables, one per grid layer. The leaf area in a 30° cone above a point comes from slabs of doubling thickness, so it costs a logarithmic number of lookups. Neighbouring trees exist only as shade: the tree-cover slider adds a ring of virtual crowns that grow with the same height curve.
+
+## Who gets the budget
+
+The budget enters at the base and is split at every fork by the light each side reports (Borchert & Honda 1984, with Palubicki's light weighting). One slider, λ, sets how strongly the main axis wins.
+
+![How the budget reaches the buds](./tree-growth/allocation.svg)
+
+The textbook version gave me trouble. Because the split compounds at every node, a side shoot's share depends on how many nodes sit above it. With hundreds of nodes, λ became a knife edge: a bare pole on one side of a value, a bush on the other. I changed it so the discount is applied per side-branch point along the path instead. A shoot's vigour relative to the top is now ρ^(order difference) × its relative light, the same for a sapling and an 80-year-old tree, and the shares still add up exactly to the budget.
+
+## Buds follow measured rules
+
+What a bud does with its share follows statistics from field studies, mainly of temperate broadleaf trees:
+
+- **How long a shoot is.** About 25–30 nodes per young long shoot, 1.5–2.3 cm per internode, around 50 cm a year (Heuret et al. 2003). A bud's share sets how many nodes it gets.
+- **Where it branches.** Branching peaks around node 7 below the shoot tip and stops beyond node 26. The lowest four or so nodes stay dormant (acrotony, from a hidden semi-Markov analysis of young plantation trees).
+- **Long or short shoot.** A bud with fewer than 4 leaf primordia becomes a short shoot, more than 5 a long shoot.
+- **Branch angles.** Divergence around the stem is uniform random, as measured in the field. The insertion angle has ±15° noise.
+- **Second flush.** Some species grow a second shoot in summer, about 10% of the leaves in one of the measured species.
+- **Sympodial growth.** In many broadleaf trees the top bud dies and the strongest bud below it takes over, so the trunk zig-zags and forks. That's a slider, not a fixed rule.
+
+Every number in the data files carries its source, sample size and conditions, or the label ASSUMPTION when I couldn't find one. Many publishers blocked full texts, so several values only come from abstracts. The files say so.
+
+## Leaves, wood and pruning
+
+- **How many leaves.** By the pipe model (Shinozaki et al. 1964), a tree carries the leaf area its sapwood can supply. Each year the target is leaf area per unit of sapwood times the sapwood ring at breast height. When the tree falls short, the extra budget goes to side shoots.
+- **Leaf size.** Sun leaves are smaller and thicker than shade leaves. In one measured species, 19 cm² vs 30 cm².
+- **Thickening.** The da Vinci rule, r_parent^e = Σ r_child^e, with e = 2. Measured values lie between 1.8 and 2.3.
+- **Pruning by carbon balance.** Each branch earns leaf area × light and pays for its leaves and its sapwood upkeep. A branch that stays a carbon sink for several years in a row dies and is shed later. Light is the deciding factor, so a hollow inner crown and a rising crown base come out of the simulation without being drawn.
+
+![The same tree open-grown and in a dense stand](./tree-growth/cover-compare.jpg)
+*Same preset, same seed, 60 years. Left: open-grown. Right: tree cover at 80%. Both reach about the same height, because height comes from the data curve. But in the stand, the neighbours' shade turns the lower branches into carbon sinks, they die, and the crown ends up as a flat top on a long bare trunk.*
+
+## Every year is kept
+
+The tree is stored as a graph of axes, growth units, nodes, buds and leaves, each with the year it appeared and the year it died. Scrubbing the timeline filters that history, with no regrowing. A test checks the prefix property: a tree grown to 30 years is exactly the first 30 years of the same tree grown to 80.
+
+![One tree at 5, 10, 20, 35 and 60 years](./tree-growth/timeline.jpg)
+*The same tree at 5, 10, 20, 35 and 60 years, from its own history.*
+
+![The same tree in spring, summer, autumn and winter](./tree-growth/seasons.jpg)
+*The same tree at four points of the year: before leaf-out, summer, autumn, winter. Leaves turn and fall in the upper and outer crown first, as measured in the field.*
+
+## The broadleaf presets
+
+The broadleaf archetype has six presets. Each is a full set of growth-slider values from the research files, and has its own climate where it fits best. Here they are with the same climate, age (50 years) and seed. Only the growth sliders differ.
+
+<Gallery images={[
+  { src: p0, alt: 'Broadleaf preset at 50 years: a tall tree with a forked main stem, small leaves and long, drooping lower branches' },
+  { src: p1, alt: 'Broadleaf preset at 50 years: grey bark and a broad crown with many forks' },
+  { src: p2, alt: 'Broadleaf preset at 50 years: white bark, many fine branches and small leaves' },
+  { src: p3, alt: 'Broadleaf preset at 50 years: a slender trunk with a dense head of large leaves at the top and few branches below' },
+  { src: p4, alt: 'Broadleaf preset at 50 years: a dense, twiggy crown that is mostly bare at this point of the year' },
+  { src: p5, alt: 'Broadleaf preset at 50 years: a narrow, open crown with large leaves, some already turning brown' },
+]} />
+
+## Speed
+
+A 30-year tree grows and meshes in a fraction of a second, and an 80-year tree takes about 1.5–2.6 s with up to about 60,000 nodes. Leaves are drawn with GPU instancing straight from the simulation's leaf list, so the preview never waits for a foliage mesh. A single foliage mesh is only baked when you ask for one.
+
+## What's next
+
+The trees are still too wide compared with the data at old ages, and open-grown trees keep their low branches longer than they should. Next up are a comparison panel in the editor, climate effects during growth (drought, wind, slope and fire), and game-ready meshes.
+
+I'm the architect of this project. My focus is turning the data from the research papers into something you can see: trees that grow out of those numbers, and probes that put the results next to the data. I design the system and make the technical decisions, and Claude Code does most of the implementation, following my designs and plans.

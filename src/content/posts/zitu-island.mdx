@@ -1,18 +1,90 @@
 ---
 title: Zitu Island
-summary: A collaborative puzzle game featuring unique rooms created by each team member, with a light diversion puzzle and plant wave and water shaders from me.
+summary: A first-person puzzle game on a forgotten island, made by five students in seven weeks. I built the light beam puzzle, where the water in the cave is one of the mirrors, and a wind shader for the plants.
 status: finished
 type: school
 fields: [game-dev]
 tags: [shaders, puzzle]
-date: 2022-06-01 # TODO: confirm
-banner: ./zitu-island/Zitu.jpg
-stack: [Unity, C#, Shader programming]
+date: 2021-07-06
+banner: ./zitu-island/treasure-room.jpg
+role: Gameplay and shaders
+period: May – Jul 2021
+stack: [Unity, HDRP, C#, Shader Graph]
+demo: { label: 'Zitu Island on itch.io', href: 'https://aaronb123.itch.io/zitu-island' }
+source: https://github.com/Allan-Vonk/Snippets
 ---
 import shader from './zitu-island/ZituShader.png';
+import poc from './zitu-island/stage-poc.jpg';
+import blockout from './zitu-island/stage-blockout.jpg';
+import final from './zitu-island/stage-final.jpg';
 
-A collaborative puzzle game featuring unique rooms created by each team member. My contribution includes a light diversion puzzle where players rotate pillars to reflect light to an endpoint, opening doors. I did extensive work on shaders, including a plant wave shader and contributions to the water shader, and worked closely with artists to integrate art assets effectively.
+Zitu Island is a first-person puzzle game set on a forgotten island. You walk from the beach into a cave and solve three puzzles to reach the treasure room. We made it for school with five people, two artists and three programmers, in seven weeks. The first three of those went into pre-production.
 
-<video aria-label="Zitu Island gameplay video" controls preload="metadata" src="/media/ZituVideo.mp4"></video>
+We wanted the puzzles to be the best part of the game, and they were split between the programmers. The second one is mine. I also made a shader that puts wind in the plants, and helped the artists with lighting and shader work.
+
+<Video id="TTjkV_jdxSk" title="Zitu Island, the final build from July 2021" />
+
+## The three puzzles
+
+1. **Stones on a plate.** A pressure plate keeps the first door shut. You collect the stones lying around and put them on the plate until it opens.
+2. **The light beam.** You turn pillars to bounce a beam of light through the cave to an end point.
+3. **The symbol lock.** Three rotating pillars with three sides each. The right symbols are spread through the rest of the game, so you need to have paid attention.
+
+## The light puzzle
+
+Rotating mirrors until a beam hits a target is a puzzle most people have seen before, so mine has a twist. After the second pillar the beam points at the ground, and no amount of turning gets it to the third. The player has to look at the cave itself. Moving stones out of the way lets water flow in, the level rises, and the beam reflects off the surface up to the third pillar.
+
+![Before: the beam from the second pillar ends on the ground. After: the raised water reflects it to the third pillar](./zitu-island/water-bounce.svg)
+*The puzzle from the side. Two reservoirs each raise the water by half.*
+
+### How the beam works
+
+I don't calculate any reflections. Every mirror knows one thing: which object it should be lighting next. That makes the whole puzzle a chain.
+
+- **Passing the light on.** An active mirror casts a ray. If the ray hits its target, it switches that target on, and the target does the same for the next one. When a mirror loses its target, everything after it goes dark too.
+- **Turning in steps.** Left and right click turn a pillar by 15°. The turn takes half a second, and the next mirror is off while it moves. That way nobody has to hunt for the exact angle.
+- **A random start.** Every pillar you can turn starts at a random multiple of 15°, so the solution is always reachable.
+- **Drawing it.** The beam is one stretched object, placed halfway between the mirror and whatever it hits and scaled to that distance.
+- **Water as a mirror.** The mirror script has a second mode with a rotation step of zero: it can't be turned and always aims at one fixed point, like a water surface. When the level stops rising an event fires, and the mirrors check their line of sight again.
+
+So to the rest of the chain the water is just another mirror.
+
+### From grey cubes to a cave
+
+The first version was a test scene with grey cubes for mirrors and a red block as the target. From there it went through a blockout of the level and an alpha build before the final version.
+
+<Gallery images={[
+  { src: poc, alt: 'A dark test scene with a floating grey cube redirecting a thin white beam to a glowing red target', caption: '18 May: proof of concept' },
+  { src: blockout, alt: 'A rough low-poly cave where beams bounce between a pillar with a grey box on top and a green target', caption: '13 June: playable blockout' },
+  { src: final, alt: 'The finished cave, where beams of light cross above the rocks and end on a glowing green target', caption: '6 July: final build' },
+]} />
+
+![The finished light puzzle room, a dark blue cave with one lit, overgrown pillar](./zitu-island/light-puzzle.jpg)
+*The room with the art in place. The environment and props are by our artists.*
+
+## The plant wave shader
+
+This shader moves the vertices of a plant with noise, as if wind blows through it. No animations are needed.
+
+<video aria-label="The plant wave shader moving leaves as if wind blows through them" controls preload="metadata" src="/media/ZituVideo.mp4"></video>
+
+It's a small graph:
+
+- The plant's **position in the world** picks a point in a noise texture. Plants next to each other get similar values, so a gust seems to roll through them.
+- That point scrolls over **time**. Wind speed, density and strength are settings on the material.
+- Subtracting 0.5 from the noise makes the plant sway **both ways** instead of only leaning over.
+- The result only moves the plant sideways along one axis, and a **mask from the UVs** decides how much each vertex takes part. That way the base can stay put while the tips move.
 
 <Gallery images={[{ src: shader, alt: 'Unity Shader Graph for the Plant Wave shader, a node graph combining position, time, gradient noise and wind strength to offset vertices' }]} />
+
+It's simple, and it adds a lot of life to the scene. Besides this one I contributed to the water shader, and I edited a graph for the artists so they could set the strength of the normal map with a slider.
+
+## What I learned
+
+- **Prove the mechanic with cubes.** The light puzzle worked seven weeks before the game was done, in a scene with no art. Everything after that was about making it fit the cave.
+- **Keep a puzzle piece simple.** Each mirror only knows its next target, and that was enough for the whole cave, water included.
+- **Old code keeps you humble.** Reading the scripts back, the loop that drains a reservoir compares two values that never change, so it never ends. You don't see it in the game, because the water is already where it has to be.
+
+## Credits
+
+Mats de Wind, [Jordi Kruk](https://www.artstation.com/jordikruk), Nick Jennissen, Aaron Blok and me. The scripts for the mirrors and the water are in my [Snippets repository](https://github.com/Allan-Vonk/Snippets).

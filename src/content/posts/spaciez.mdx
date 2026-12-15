@@ -1,33 +1,87 @@
 ---
 title: SpacieZ
-summary: 'A zombie game created during an international game jam. Developed with two Swedish developers over the course of a week, based on the prompt "And also there were zombies".'
+summary: A zombie game without weapons, made in three days with a Dutch and Swedish team for the International Educations Game Jam. Your jetpack moves you, and its flame is what kills the zombies. It came 7th out of 31.
 status: finished
 type: game-jam
 fields: [game-dev]
 tags: [jam, ai]
-date: 2023-10-01 # TODO: confirm
-banner: ./spaciez/yLSNlB.png
-bannerPosition: center top
+date: 2021-02-04
+banner: ./spaciez/gameplay.jpg
+bannerPosition: center 12%
+role: Rooms and zombie AI
+period: Feb 2021
 stack: [Unity, C#, A* Pathfinding]
 demo: { label: 'Play in browser', href: '/play/spaciez/' }
 source: https://github.com/Allan-Vonk/Space-Zombies
 ---
-import lf from './spaciez/lfHZze.png';
-import zg from './spaciez/4zgzhj.png';
 
-SpacieZ is a zombie game where you clear rooms of zombies using the backblast of your jetpack. Since there are no weapons in space, you must rely on your jetpack to survive.
+You're an astronaut on a space station full of zombies, and you have no weapons. What you do have is a jetpack. Drag and let go to launch yourself across the room, and whatever is behind you gets the flame. Clear the room, the doors open, and you float into the next one.
 
-<Gallery images={[
-  { src: lf, alt: 'SpacieZ gameplay: an astronaut with an orange jetpack flying through a space station room while zombies float nearby, with a zombie kill counter in the corner' },
-  { src: zg, alt: 'Close-up of a SpacieZ room: an astronaut in an orange suit between two window openings to space, with two zombies and a green exit door on the right' },
-]} />
+We made it for the [International Educations Game Jam](https://itch.io/jam/international-educations-jam) in February 2021, hosted by the Swedish school Yrgo. The jam put students from different countries in random teams. Ours had six people from Sweden and the Netherlands, three programmers and three artists. The theme was "… and Zombies".
 
-## What we built
+It finished [**7th out of 31 entries**](https://itch.io/jam/international-educations-jam/results), with 3rd place for graphics, 3rd for theme and 4th for innovation.
 
-- Infinite room generation with controlled room design
-- Seamless room transitions ensuring door alignment
-- Zombie AI using A* pathfinding
+<Video id="_N084lWBNMY" title="SpacieZ gameplay, recorded by Alex Verstraten" />
 
-## Challenges
+## How it plays
 
-We worked with a culturally diverse group with varying skill levels, which sometimes led to communication challenges. We overcame this by using a project management tool to keep track of tasks and communicate effectively.
+- **Moving is shooting.** You launch in one direction and the flame goes out the other way, so you aim with your back.
+- **Fuel.** A launch costs 10 of your 100 fuel. Holding on to a wall refills 5 per second.
+- **Everything floats.** Nothing has grip in space, including the zombies and the debris drifting through the room.
+
+![A SpacieZ room with the astronaut trailing an orange flame, two floating zombies and debris](./spaciez/room.jpg)
+*Two zombies, some debris and one way out.*
+
+## What I built
+
+I worked on the rooms and on the zombies' movement. I also put together the map with the artists, who had made a set of tiles to build rooms from.
+
+### Rooms that never run out
+
+The station goes on forever, but the rooms are built by hand. That keeps control over what a room looks like, and leaves only the order to chance.
+
+Each room is a prefab with a list of four door slots: top, right, bottom and left. When you leave through a door, the game does this:
+
+1. Look for rooms that have the **opposite** door. If you leave through the right, the next room needs one on the left.
+2. Pick one of those at random and replace the current room with it.
+3. Put the player at the matching door, so the two rooms line up.
+4. Scatter new debris and rebuild the grid the zombies use.
+
+![Five rooms with their doors, and which rooms can follow when you leave through each side](./spaciez/rooms.svg)
+*All five rooms, and what can follow each exit.*
+
+Going back through the project for this post, I noticed something. There are five rooms, but the list the game picks from only holds the first three. Rooms four and five were built and then never show up.
+
+### Zombies that find you while floating
+
+The zombies use A\* pathfinding. I followed a tutorial for the algorithm itself. The interesting part was making it fit this game.
+
+- **The grid is never finished.** Debris floats around, so a free spot can be blocked a second later. The room is only 24 by 12 cells, small enough to rebuild the whole grid every frame.
+- **They push instead of walk.** A zombie doesn't follow its path exactly. Every 0.3 seconds it gets a push towards the next point, with a limit on its speed. It overshoots and drifts, which looks right for a zombie in space.
+- **They wait for you.** A zombie only starts moving when you come within range, so a new room doesn't rush you from all sides at once.
+
+Not all of it was elegant. Taking the next point off a path could throw an error, so I caught it and logged "Prevented a crash FTW". It's still in there.
+
+## Three days with a new team
+
+We pitched ideas and started drawing on the first day, and quickly landed on a spaceship full of zombies. The first commit is from the afternoon of 2 February, the last from the evening of 4 February, 214 commits later.
+
+We came from two countries and had different levels of experience, and that sometimes made it hard to communicate. Keeping all tasks in a project management tool helped, because everyone could see who was doing what. Short breaks helped when motivation dipped.
+
+Git was the other lesson. On the last afternoon a merge went wrong and had to be reverted, twice, followed by commits named "OKE?", "hello", "hello", "hello" and finally "FIXED". One of the Swedes on the team taught me some things about GitHub along the way.
+
+## What I would do differently
+
+I'm still very happy with the result, but people who tested it showed us two design mistakes.
+
+- **It needed a tutorial.** For a lot of players the main mechanic wasn't intuitive. We knew that the flame was the weapon. They had to find out, and the game never told them.
+- **Players skipped the clever part.** Many just barrelled through the zombies without aiming the backblast. Maybe that was more fun than what we had in mind, and we could have leaned into it instead.
+
+The game also never gets harder. There's a comment in my room code that says "Increase zombie speed", with nothing below it.
+
+## Credits
+
+- **Programming:** Alex Verstraten (fuel, menus, part of the launch), Jakob Bülow (zombie spawning, flame damage, part of the launch) and me
+- **Art:** Linda Davidsson, Mats de Wind and Jikke de Vries
+
+The original page is on [itch.io](https://seastarswe.itch.io/spaciez). In 2024 I made a new WebGL build, so you can play it here in the browser.

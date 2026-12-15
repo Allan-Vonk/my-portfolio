@@ -38,8 +38,6 @@ draft: false                                   # optional; drafts excluded from 
 
 In MDX you can use `<Gallery>`, `<Video id="…" />` and `<Callout>`; plain Markdown images and code fences also work.
 
-Note: the existing posts have approximate `date` values marked with a `# TODO: confirm` comment. Replace them with the real dates and remove the marker. `role`, `period` and `languages` are left out until confirmed.
-
 ## How to add a field
 
 Add `src/content/fields/<id>.md` with frontmatter `name`, `color`, `order`; the body is the intro shown on `/fields/<id>/`. A field with no published posts stays hidden until a post uses it.
@@ -52,7 +50,7 @@ Set `cvUrl` in `src/config.ts`. The button is hidden while it is empty.
 
 ## Go-live checklist
 
-1. Confirm content: replace the `# TODO: confirm` dates in src/content/posts/*.mdx with real dates and check the About page wording (e.g. which study year you're in).
-2. Switch *Settings → Pages → Source* to *GitHub Actions*. Pages keeps serving the last published version until a new deployment lands, so the live site stays up.
+1. Check the About page and the bio in `src/config.ts` (e.g. which study year you're in).
+2. Check that *Settings → Pages → Source* is *GitHub Actions*. Pages keeps serving the last published version until a new deployment lands, so the live site stays up.
 3. Merge `redesign/astro` into `main`. The workflow builds and deploys.
 4. Check that https://allanvonk.nl, a post page, `/play/spaciez/` and an old `/pages/*.html` redirect all work. If anything is wrong, revert the merge and re-run the workflow.

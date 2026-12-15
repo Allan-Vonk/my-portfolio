@@ -11,11 +11,12 @@ import Related from '../../components/post/Related.astro';
 import Gallery from '../../components/mdx/Gallery.astro';
 import Video from '../../components/mdx/Video.astro';
 import Callout from '../../components/mdx/Callout.astro';
-import { isPublished, related, readingTime, resolveFields } from '../../lib/posts';
+import { related, readingTime, resolveFields } from '../../lib/posts';
+import { publishedPosts } from '../../lib/site';
 import { STATUS_LABELS, TYPE_LABELS } from '../../lib/types';
 
 export async function getStaticPaths() {
-  const posts = (await getCollection('posts')).filter((p) => isPublished(p, import.meta.env.PROD));
+  const posts = await publishedPosts();
   return posts.map((post) => ({ params: { slug: post.id }, props: { post, posts } }));
 }
 

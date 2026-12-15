@@ -24,6 +24,18 @@ const shown = [...limbs].reverse().map((l) => ({
   nodes: l.branches.flatMap((b) => b.nodes).sort((a, b) => b.started - a.started).map((n) => ({ ...n, post: byId.get(n.id)! })),
 }));
 ---
+<script is:inline>
+  // Before the first paint: if the tree is going to grow, don't show it fully grown first.
+  (function () {
+    var seen = false;
+    try { seen = sessionStorage.getItem('tree-grown') === '1'; } catch (e) { /* blocked storage: it grows every time */ }
+    if (seen || !matchMedia('(min-width: 1000px)').matches || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var root = document.documentElement;
+    root.classList.add('tree-wait');
+    // If the main script never arrives, show the projects anyway.
+    setTimeout(function () { root.classList.remove('tree-wait'); }, 4000);
+  })();
+</script>
 <div class="tree" data-limbs={JSON.stringify(limbs)} data-first={first} data-end={end}>
   <div class="stage" style={`--card-w:${CARD.w};--card-h:${CARD.h};--node-w:${NODE.w};--node-up:${NODE.up}`}>
     <canvas aria-hidden="true"></canvas>
@@ -135,6 +147,7 @@ const shown = [...limbs].reverse().map((l) => ({
     if (wide.matches) sessionStorage.setItem('tree-grown', '1');
   } catch { /* storage can be blocked; then it simply grows every time */ }
   if (wide.matches && !seen) grow(); else show(end);
+  document.documentElement.classList.remove('tree-wait');
 
   const tip = root.querySelector<HTMLElement>('.tip')!;
   const tipImg = tip.querySelector('img')!;
@@ -187,6 +200,7 @@ const shown = [...limbs].reverse().map((l) => ({
   .t { position: relative; display: inline-block; margin-top: 3px; padding: 0 4px; border-radius: 5px; background: #0d1117d9; font-size: clamp(12px, calc(14 * var(--u)), 22px); line-height: 1.25; font-weight: 600; }
   .t i { position: absolute; left: calc(100% + 1px); top: calc(.625em - 4px); width: 8px; height: 8px; border-radius: 50%; background: var(--active); }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :global(.tree-wait) .node, :global(.tree-wait) h2 { visibility: hidden; }
   .off { opacity: 0; visibility: hidden; pointer-events: none; }
   .node.off { transform: scale(.2); }
 
@@ -220,6 +234,9 @@ const shown = [...limbs].reverse().map((l) => ({
     .leaf { height: auto; aspect-ratio: 4 / 3; }
     .t { font-size: 14px; }
   }
-  @media (prefers-reduced-motion: reduce) { .node, .leaf, h2, .tip { transition: none; } }
+  @media (prefers-reduced-motion: reduce) {
+    .node, .leaf, h2, .tip { transition: none; }
+    .ctl button { display: none; }
+  }
 </style>
 <noscript><style is:inline>.ctl { display: none !important; }</style></noscript>

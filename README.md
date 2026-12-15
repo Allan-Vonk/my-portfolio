@@ -26,6 +26,9 @@ date: 2026-11-02                               # required; sort key (newest firs
 banner: ./planet-generation/banner.png         # optional; fallback = gradient in primary field colour
 role: Solo developer                           # optional (sidebar)
 period: 2024 – now                             # optional (sidebar)
+started: 2024-10                               # optional; start month, sets the place on the home page tree (falls back to date)
+short: Planet Generation                       # optional; short title on the tree
+line: A planet you can dig into                # optional; one short line in the tree's preview (falls back to summary)
 stack: [Unity, C#, HLSL, Compute shaders]      # optional (sidebar)
 languages: { C#: 78, HLSL: 22 }                # optional; first = card's main language; drives the Languages bar
 demo: { label: Play in browser, href: /play/spaciez/ }   # optional
@@ -40,6 +43,8 @@ Note: the existing posts have approximate `date` values marked with a `# TODO: c
 ## How to add a field
 
 Add `src/content/fields/<id>.md` with frontmatter `name`, `color`, `order`; the body is the intro shown on `/fields/<id>/`. A field with no published posts stays hidden until a post uses it.
+
+On the home page, a post sits on the branch of its first field. A field used as a first field needs a branch in `LIMBS` in `src/lib/tree.ts`; the build fails with a message if one is missing or full.
 
 ## CV button
 

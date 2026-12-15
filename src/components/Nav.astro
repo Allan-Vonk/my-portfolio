@@ -30,4 +30,5 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
   .l { color: var(--muted); display: inline-flex; }
   .l[aria-current="page"] { color: var(--heading); }
   .l:hover { color: var(--heading); text-decoration: none; }
+  @media (max-width: 360px) { .w { gap: 14px; padding-inline: 16px; } }
 </style>

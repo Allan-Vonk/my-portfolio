@@ -15,6 +15,11 @@ describe('build output', () => {
   });
 });
 
+/** Slugs of posts that are still drafts. */
+const drafts = readdirSync('src/content/posts').filter((f) => /\.mdx?$/.test(f))
+  .filter((f) => /^draft:\s*true/m.test(readFileSync(`src/content/posts/${f}`, 'utf8')))
+  .map((f) => f.replace(/\.mdx?$/, ''));
+
 function allCss(): string {
   let css = '';
   if (existsSync('dist/_astro')) {
@@ -82,8 +87,10 @@ describe('post page', () => {
   });
 
   it('draft posts have no route and are not on the homepage', () => {
-    expect(existsSync('dist/posts/sensiks-media-platform')).toBe(false);
-    expect(dist('index.html')).not.toContain('sensiks-media-platform');
+    for (const id of drafts) {
+      expect(existsSync(`dist/posts/${id}`), id).toBe(false);
+      expect(dist('index.html')).not.toContain(`/posts/${id}/`);
+    }
   });
 });
 
@@ -96,7 +103,7 @@ function htmlFiles(dir: string): string[] {
 describe('drafts', () => {
   it('no html file under dist mentions a draft post', () => {
     dist('index.html');
-    for (const f of htmlFiles('dist')) expect(readFileSync(f, 'utf8'), f).not.toContain('sensiks-media-platform');
+    for (const f of htmlFiles('dist')) for (const id of drafts) expect(readFileSync(f, 'utf8'), f).not.toContain(`/posts/${id}/`);
   });
 });
 

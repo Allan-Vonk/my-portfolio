@@ -4,57 +4,14 @@ interface Props { fields: { entry: CollectionEntry<'fields'>; count: number }[] 
 const { fields } = Astro.props;
 const chips = fields.filter((f) => f.count > 0).sort((a, b) => a.entry.data.order - b.entry.data.order);
 ---
-<div class="box side">
-  <h3>Fields</h3>
-  <div class="fl" id="fl">
-    {chips.map(({ entry, count }) => (
-      <a class="chip" href={`/fields/${entry.id}/`} data-field={entry.id} style={`--c:${entry.data.color}`}>{entry.data.name} <span>{count}</span></a>
-    ))}
-  </div>
-  <p class="sr" id="fl-status" aria-live="polite"></p>
-</div>
-<script is:inline>
-  (function () {
-    var chips = document.querySelectorAll('#fl .chip');
-    var on = null;
-    var status = document.getElementById('fl-status');
-    chips.forEach(function (c) {
-      c.setAttribute('role', 'button');
-      c.setAttribute('aria-pressed', 'false');
-      c.addEventListener('click', function (e) {
-        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-        e.preventDefault();
-        on = on === c.dataset.field ? null : c.dataset.field;
-        chips.forEach(function (x) {
-          var active = x.dataset.field === on;
-          x.classList.toggle('on', active);
-          x.setAttribute('aria-pressed', String(active));
-        });
-        var total = 0;
-        document.querySelectorAll('.group').forEach(function (g) {
-          var shown = 0;
-          g.querySelectorAll('.pc').forEach(function (p) {
-            var ok = !on || p.dataset.fields.split(' ').indexOf(on) >= 0;
-            p.classList.toggle('hide', !ok);
-            if (ok) shown++;
-          });
-          g.querySelector('.n').textContent = shown;
-          g.classList.toggle('hide', shown === 0);
-          total += shown;
-        });
-        if (status) status.textContent = on ? 'Showing ' + total + (total === 1 ? ' post' : ' posts') + ' in ' + c.firstChild.textContent.trim() : 'Showing all posts';
-      });
-    });
-  })();
-</script>
+<nav aria-label="Fields">
+  {chips.map(({ entry, count }) => (
+    <a class="chip" href={`/fields/${entry.id}/`} data-field={entry.id} style={`--c:${entry.data.color}`}>{entry.data.name} <span>{count}</span></a>
+  ))}
+</nav>
 <style>
-  .box { background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 16px; }
-  .side { padding: 16px 18px; }
-  h3 { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; }
-  .fl { display: flex; flex-wrap: wrap; gap: 6px; }
-  .chip { font-size: 13px; padding: 3px 12px; border-radius: 999px; user-select: none; color: var(--c); border: 1px solid color-mix(in srgb, var(--c) 40%, transparent); background: color-mix(in srgb, var(--c) 12%, transparent); }
-  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: 0; }
-  .chip:hover { text-decoration: none; }
+  nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+  .chip { font-size: 13px; padding: 3px 12px; border-radius: 999px; color: var(--c); border: 1px solid color-mix(in srgb, var(--c) 40%, transparent); background: color-mix(in srgb, var(--c) 12%, transparent); }
+  .chip:hover { text-decoration: none; background: color-mix(in srgb, var(--c) 28%, transparent); }
   .chip span { opacity: .7; margin-left: 4px; }
-  .chip.on { background: color-mix(in srgb, var(--c) 28%, transparent); border-color: var(--c); }
 </style>

@@ -1,0 +1,97 @@
+---
+title: Honest Mirror
+summary: A desktop app that gives students feedback on a recorded presentation, covering posture, gestures and speech, entirely on their own laptop. I work on the speech analysis, the interface and the macOS build.
+status: active
+type: work
+fields: [ai]
+tags: [rust, tauri, speech, performance]
+date: 2026-11-26
+banner: ./honest-mirror/home.png
+bannerPosition: center 45%
+role: Developer in a team
+period: Aug 2026 – now
+started: 2026-08
+line: 'Feedback on your presentation, on your own laptop'
+stack: [Rust, Tauri, TypeScript, SolidJS, ONNX Runtime, Vosk, OpenCV, ffmpeg]
+draft: false
+---
+import home from './honest-mirror/home.png';
+import choose from './honest-mirror/choose-feedback.png';
+import analysing from './honest-mirror/analysing.png';
+import feedback from './honest-mirror/feedback.png';
+
+Honest Mirror helps students practise presenting. You record yourself with the webcam or upload a video, and the app tells you how you stood, what your hands did and how you sounded: crossed arms, hidden hands, touching your face, intonation, speaking rate and filler words. Then it asks you to reflect on it.
+
+It's a research project with a team of developers, and it's my current job. I don't own the product, so this post shows no code. It's about how the analysis is put together and the performance choices in the parts I work on.
+
+<Gallery images={[
+  { src: home, alt: 'Honest Mirror start screen with the heading "Practice, get feedback and improve your presentation skills" and Start and Library buttons' },
+  { src: choose, alt: 'Screen where you pick feedback on postures and gestures (seven aspects) and speech (intonation, speaking rate, filler words)' },
+  { src: analysing, alt: 'Analysing screen explaining that the AI places 17 key points on your body, next to an illustration with the key points drawn on' },
+  { src: feedback, alt: 'Part of the feedback screen: an explanation of why touching your face matters, next to a box for your own reflection' },
+]} />
+*Screens from the app with its built-in demo presentation, not a real recording.*
+
+## Everything stays on the laptop
+
+Students record themselves talking, and that footage shouldn't leave their machine. So nothing in Honest Mirror goes to a server: the pose model, the posture classifier and the speech models all ship inside the app and run on the CPU of whatever laptop a school has.
+
+That one decision shapes everything else. There's no GPU to count on and no cloud to scale out to. An older school laptop and a new MacBook both have to finish the analysis while the student waits.
+
+The app is built with Tauri: a Rust backend does the analysis, and a SolidJS interface runs in the system's own web view. That keeps the download small, and Rust gives real threads for the heavy work.
+
+![Video and speech analysis running side by side, both feeding the results page](./honest-mirror/analysis-pipeline.svg)
+*The analysis. The video half is mostly my teammates' work, the speech half mostly mine.*
+
+## The video half
+
+This part is mostly my teammates' work, but the speech side has to share the machine with it, so it's worth knowing:
+
+- Frames are sampled at **5 per second**, not every frame. Posture doesn't change 30 times a second.
+- A **YOLOv8-pose** model in ONNX Runtime finds 17 key points per frame, and a small nearest-neighbour classifier turns those points into postures and gestures.
+- Frames go round-robin to **one pose worker per core, minus two**. Each worker loads its own copy of the model, so they never wait on each other.
+- Reading frames **pauses when free memory runs low**, so a long video can't fill a laptop's RAM faster than the workers can empty it.
+
+During an upload, pose detection uses nearly every core. That's the starting point for everything below.
+
+## The speech half
+
+Speech runs fully offline with **Vosk**, with one model for Dutch and one for English, plus aubio for pitch. In November I rewrote how it runs.
+
+### Which language is spoken?
+
+Students set the app's language once, but they don't always present in it. A Dutch student may practise an English presentation. Running the wrong model gives nonsense, so the app now detects the spoken language itself.
+
+![The first 10 seconds go to both speech models in parallel; the more confident one continues](./honest-mirror/language-check.svg)
+
+Both models transcribe the **first 10 seconds in parallel**, and I compare their mean word confidence. I tried 5 seconds first, but that was too close to call. Ten seconds separated the two languages clearly and still costs little.
+
+Two details make it cheap and stable:
+
+- **The winner keeps its work.** Its recogniser has already processed those 10 seconds, so the transcript continues from there instead of starting over. Only the losing model is thrown away, which gives back about 110 MB of memory.
+- **The app's language gets a head start.** Another language only wins with a clear lead. Short or nearly silent clips score close together, and without that margin they would flip language at random.
+
+### Filler words in pieces
+
+Filler words like "euh" and "dus" use a second recogniser that only listens for a short list of words. That recogniser gets much slower as the audio gets longer, so I cut the audio into **pieces of about 15 seconds**. The cuts always fall in pauses, never through a word. Shorter pieces lose context and save little, which is why I didn't go lower.
+
+![The audio is cut at pauses into roughly 15-second pieces that a few workers take turns on](./honest-mirror/filler-pieces.svg)
+
+Cutting it up turned out faster **even on a single core**, before any parallelism. On top of that, the pieces run on **a quarter of the cores**, because pose detection is using the rest. So a 4-core laptop does the pieces one after another, and a 16-core machine does four at once. The transcript runs next to that, on its own core, because splitting it would mean starting new recognisers, and their start-up cost is bigger than what you'd save.
+
+The list of filler words can now be edited per language in the settings. The app also logs words the speech model doesn't know, since those can never be detected.
+
+### Smaller wins
+
+- **One pitch pass instead of two.** The pitch timeline and the overall pitch list came from two separate passes over the same audio. Now one pass produces both, with the same values.
+- **Every step is timed** in the logs: decode, normalise, pitch, language check, transcript and filler words. The log of a slow run then shows where the time went.
+- **Results appear all at once.** The results page waits until both video and speech are done, instead of items popping in while you read. A heartbeat keeps long speech analyses from tripping the loading screen's timeout, and a crash in speech analysis becomes an error message instead of an endless spinner.
+- **Recording in the microphone's own format.** Mac microphones deliver 32-bit float samples, while Windows ones often deliver 16-bit integers. The recorder now opens the stream in whatever format the device has and converts afterwards.
+
+## Interface and macOS
+
+Besides speech, I redesigned most of the screens: the start page, choosing between recording and uploading, picking feedback aspects, the analysing step, the closing page, and the feedback screen. On the feedback screen, the category cards became a Speech / Posture toggle, good points come first, and your reflection sits top-right, next to the feedback. The library of past recordings now loads asynchronously, so opening it doesn't freeze the window.
+
+I also got the **macOS build** working. That meant generating aubio bindings for Apple Silicon and bundling Vosk, OpenCV, ONNX Runtime and ffmpeg inside the app, so the dmg runs without Homebrew. The PDF report used wkhtmltopdf, which is unmaintained and has no working Mac build. I replaced it with pdfmake, which renders in the interface on every platform and drops a bundled binary on the way.
+
+Two smaller tools came out of this. Researchers can swap the feedback texts by dropping JSON files in a folder, without a new build. And a screenshot script crawls every screen of the interface against a fake backend with a demo presentation. That's where the screens on this page come from.

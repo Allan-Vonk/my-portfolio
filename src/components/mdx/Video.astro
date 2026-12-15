@@ -2,10 +2,12 @@
 interface Props { id: string; title: string }
 const { id, title } = Astro.props;
 const eid = encodeURIComponent(id);
+// Without a maxres preview YouTube answers 404 with a 120px grey image, which fires load instead of error.
+const fallback = `if(!(this.naturalWidth>120)){this.onload=this.onerror=null;this.src='https://i.ytimg.com/vi/${eid}/sddefault.jpg'}`;
 ---
 <div class="video">
   <a href={`https://www.youtube.com/watch?v=${eid}`} data-yt={id} data-title={title} target="_blank" rel="noopener" aria-label={`Play video: ${title}`}>
-    <img src={`https://i.ytimg.com/vi/${eid}/maxresdefault.jpg`} alt="" loading="lazy" onerror={`this.onerror=null;this.src='https://i.ytimg.com/vi/${eid}/hqdefault.jpg'`} />
+    <img src={`https://i.ytimg.com/vi/${eid}/maxresdefault.jpg`} alt="" loading="lazy" onload={fallback} onerror={fallback} />
     <span class="play" aria-hidden="true">▶</span>
     <span class="cap">{title}</span>
   </a>

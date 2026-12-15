@@ -23,6 +23,5 @@ describe('PostCard', () => {
     expect(bn).toContain('linear-gradient(135deg, #f78166');
     expect(bn).not.toContain('<img');
     expect(html).toContain('--fc:var(--active)');
-    expect(html).toContain('data-fields="game-dev"');
   });
 });

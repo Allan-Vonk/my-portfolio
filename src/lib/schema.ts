@@ -18,6 +18,10 @@ export function makePostSchema<I extends z.ZodTypeAny, F extends z.ZodTypeAny>(i
     bannerPosition: z.string().default('center 40%'),
     role: z.string().optional(),
     period: z.string().optional(),
+    /** Home page tree: start month, short title and one short line. */
+    started: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional(),
+    short: z.string().optional(),
+    line: z.string().optional(),
     stack: z.array(z.string()).optional(),
     languages: z.record(z.string(), z.number()).optional(),
     demo: z.object({ label: z.string(), href: z.string() }).optional(),

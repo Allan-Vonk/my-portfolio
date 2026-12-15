@@ -1,18 +1,74 @@
 ---
 title: Sensiks Media Platform
-summary: A media management platform built during my internship at Sensiks, with client-side file encryption.
+summary: My internship at Sensiks. I built a web portal where companies manage their 360° videos, and a VR app that keeps a headset's library in sync and plays those videos, plus eye-movement exercises.
 status: finished
 type: work
-fields: [backend]
-tags: [cloud, security]
-date: 2023-01-01 # TODO: confirm
-draft: true
+fields: [backend, game-dev]
+tags: [vr, blazor, cloud, internship]
+date: 2022-05-26
+banner: ./sensiks-media-platform/banner.jpg
+bannerPosition: center 45%
+role: Intern, developer
+period: Feb – May 2022
+started: 2022-02
+line: '360° video, from the office to the headset'
+stack: [C#, Blazor, Radzen, MySQL, AWS S3, Unity, Pico VR, AVPro Video]
+draft: false
 ---
-Notes from my internship at Sensiks, where I worked on a media management platform.
 
-## What I worked with
+Sensiks makes sensory experiences: 360° video combined with things like scent, wind and warmth. Their customers run sessions on standalone VR headsets. In the spring of 2022 I did my internship there and built the software that gets videos from the office onto those headsets.
 
-- **C# and Blazor** to develop the media management platform.
-- **MySQL**, which I learned at GLU and applied here, designing and working with relational databases for a web-based application.
-- **AWS S3** for cloud storage, which I learned at Sensiks.
-- **File encryption**: the platform implements client-side file encryption, so files can only be accessed through the platform.
+This post is about the choices I made and what I learned. There's no code in it, because the code belongs to Sensiks.
+
+![Admin web app and headset app, with a database for titles and permissions and object storage for the files](./sensiks-media-platform/architecture.svg)
+*The two apps I built, and what they share.*
+
+## Two apps that have to agree
+
+The platform has two halves:
+
+- **An admin web app** in C# with Blazor and Radzen components. A company logs in, uploads videos, renames or deletes them, and manages who on their team can do what.
+- **A VR app** in Unity for Pico headsets. It downloads the videos, shows them in a library and plays them on a 360° sphere.
+
+In between sit a database, holding titles, users, companies and permissions, and cloud object storage, holding the video files themselves. Most of the internship was about making those two apps agree on that shared state.
+
+## Where data lives
+
+The first version used storage keys as the source of truth: a video's name and category were part of its file name. That made listing easy, but renaming a video meant renaming a file, and object storage can't rename. You copy the whole file under a new name and delete the old one. For a 360° video that can be gigabytes, so I had started writing a multipart copy for exactly that.
+
+Halfway through I changed my mind. The display name, the category and the owner moved into the database, and the file in storage became just a blob with a stable key. Renaming became a small database update. In hindsight it's the obvious split, but I only saw it once I'd felt how awkward the first approach was.
+
+## Uploads
+
+Videos are big, and the people uploading them are not developers. So the upload page got:
+
+- **A progress bar** fed by the transfer itself, so a multi-gigabyte upload doesn't look frozen.
+- **A check for duplicate names.** If a video with that name already exists in that category, you're asked whether to overwrite it.
+- **Required fields** before the button even appears. No nameless videos in the library.
+
+## Users and permissions
+
+Each company sees only its own library. Within a company, rights are separate: uploading, editing, deleting and managing users. That way a trainer can add videos without being able to delete everything.
+
+One small rule I'm still happy with: you can't take away your own user-management right. Without it, the last admin of a company could lock everyone out with one click.
+
+## Keeping the headset in sync
+
+![Start-up, list the cloud, compare, download what's missing, prepare, then the library](./sensiks-media-platform/headset-sync.svg)
+*What the headset does when it starts.*
+
+360° videos are large, so a headset should never download one twice. At start-up the app asks for the list of videos, compares it with what's already on the device, and downloads only what's missing. It keeps the screen awake meanwhile, with a progress percentage on screen.
+
+It fetches the thumbnails first and the videos after, so the library is usable early. Videos are stored in a protected form on the headset, so a video can only be played through the app, not copied off the device and opened somewhere else.
+
+## A library you use with a controller
+
+Pointing a VR controller at a small button is tiring, so the library is a 3×3 grid of big tiles with pages instead of scrolling. Videos are grouped by category, and a trigger press opens one on the 360° sphere. Closing a video takes you straight back to the same page of the library.
+
+## Eye-movement exercises
+
+Near the end I added a therapy feature: during a video, a target moves along a fixed path of checkpoints, and the user follows it with their eyes. There are two modes, one of them for EMDR, the eye-movement method used in trauma therapy. The point was to bring those exercises into the calm, controlled setting of a 360° video. The target's speed and path are configurable, and one trigger press ends the exercise.
+
+## What I learned
+
+This was my first time with Blazor, cloud storage and VR, all at once, and with a real customer at the end. The biggest lesson was the one about where data lives: decide early what's the source of truth, and let files just be files. The second was designing for the people who actually use it. A trainer uploading a session video and a client wearing a headset both need things to be obvious, not clever.

@@ -1,26 +1,103 @@
 ---
 title: Autonomous Greenhouse
-summary: An autonomous greenhouse system designed to operate with minimal user input, with a dashboard for monitoring the system's status and environmental conditions.
+summary: A small greenhouse that waters its own plants, built by five first-year students. I made the water system, the library for its level sensor, and the Raspberry Pi setup that connects the Arduinos to a dashboard.
 status: finished
 type: school
 fields: [hardware, embedded]
 tags: [iot, mqtt]
-date: 2024-04-01 # TODO: confirm
-banner: ./autonomous-greenhouse/Poster2.webp
-stack: [Raspberry Pi, Arduino, Node-RED, C++, UART, MQTT, SSH tunneling, Ultrasonic sensors]
+date: 2024-06-13
+banner: ./autonomous-greenhouse/flowers.jpg
+role: Water system and infrastructure
+period: Feb – Jun 2024
+started: 2024-02
+line: 'A greenhouse that waters its own plants'
+stack: [Raspberry Pi, Arduino, C++, Python, MQTT, Node-RED, Docker, I²C, Fusion 360]
 ---
-An autonomous greenhouse system designed to operate with minimal user input. It features a dashboard for monitoring the system's status and environmental conditions.
+import pi from './autonomous-greenhouse/pi-case.jpg';
+import valve from './autonomous-greenhouse/valve.jpg';
+import level from './autonomous-greenhouse/level-sensor.jpg';
 
-## What I built
+For the second semester of Technical Computer Science at Hogeschool Utrecht, five of us built a greenhouse that looks after its plants by itself. It waters them, pulls a shade closed when there's too much light, and shows what's going on in a dashboard.
 
-- SSH tunneling to access the system on the network without port forwarding
-- UART and MQTT forwarding for access to sensor data, written in Python and automatically run on startup with services on the Raspberry Pi
-- My own library for the ultrasonic distance sensor, written in C++, enabling features like I2C address changing
+My part was the water system, and everything between the Arduinos and the screen: the Raspberry Pi, the messaging, the dashboard and the remote access. My teammates built the shading and worked on the other sensors, such as pH.
 
-## Challenges
+At the final demo in June 2024 you could switch the pump and the valve from the dashboard, see how full the reservoir was, and let it water on a timer.
 
-I had difficulties ensuring that the systemctl services ran reliably, which led me to explore Docker and Docker Compose in greater depth to find effective solutions.
+## How it fits together
+
+![Arduinos connect over USB to a script on the Raspberry Pi, which talks to Node-RED through MQTT. An SSH tunnel makes the Pi reachable from outside](./autonomous-greenhouse/system.svg)
+*Every Arduino does its own job. The Pi passes the messages around.*
+
+The Arduinos don't need to know about each other. An Arduino sends a line of text over USB, like `FillPercentage:60.87`, and the Pi does the rest.
+
+## The water system
+
+The plants stand in a tray above a reservoir. A pump fills the tray, and a valve lets the water run back down, so the same water is used again.
+
+The Arduino listens for a few simple commands: send the capacity, measure the level, switch the pump, switch the valve. It has no schedule of its own. The timer runs on the Pi's side, which keeps the Arduino code small.
+
+<Gallery images={[
+  { src: level, alt: 'A black ultrasonic sensor hanging from a bracket under a wooden table, next to the Raspberry Pi case', caption: 'The level sensor under the table, with the Pi case next to it' },
+  { src: valve, alt: 'A white solenoid valve between two green hose connectors, tied to a blue table leg', caption: 'The valve that drains the tray' },
+  { src: pi, alt: 'A black 3D-printed Raspberry Pi case with two orange clips on top', caption: 'The Pi case, with clips for a rail' },
+]} />
+
+### Measuring the water
+
+The level is measured with an ultrasonic distance sensor that hangs above the water. It sends out a pulse and times the echo, so less distance means more water.
+
+The catch is that this sensor can't see anything closer than about 25 cm. It hangs high enough that a full reservoir is still in range, which leaves 23 cm of water to turn into a percentage. If a reading is too close, or no echo comes back, the Arduino sends an error instead of a wrong number.
+
+## A library for the sensor
+
+I wrote my own C++ library for that sensor, a GY-US42 that talks over I²C. I drew the class diagram first, wrote the header from it, and then filled in the code using the datasheet.
+
+It has two main functions:
+
+- **Request a distance.** Tell the sensor to measure, wait 100 ms for the echo, and read two bytes back.
+- **Change the address.** Every sensor leaves the factory with the same I²C address, so two on one bus would answer at the same time. With this you can give each its own.
+
+That turned out to be less work than planned, so I kept going. I put the sensor on a servo and let it sweep 180° like a sonar, with a small SDL2 program on my laptop to draw the result. I also wrote a library for an accelerometer, working from its register map.
+
+![The sonar display: red dots form a long curve and two short ones, labelled as wall, laptop sleeve and cushion in Dutch](./autonomous-greenhouse/sonar-display.jpg)
+*One sweep through a room. From left to right: the wall, a laptop sleeve and a cushion.*
+
+My teacher's feedback on the first version was about structure: use real constants instead of `#define`, and give every class its own header. Both are in the final version.
+
+## Connecting it to the Pi
+
+### From USB to MQTT
+
+Arduinos talk over a serial port and Node-RED reads MQTT. I wrote a Python script that translates between them.
+
+- **Readings go up.** A line like `FillPercentage:60.87` becomes a message on a topic with the port and the name in it, so the dashboard can pick out exactly one value.
+- **Commands go down.** A message like `ttyUSB0:2` is written to the Arduino on that port. In my case, 2 switches the pump.
+- **Cables can be pulled.** Arduinos get plugged in and out while you work on them. The script checks the ports in every loop, opens new ones and closes the ones that are gone.
+
+Adding a sensor didn't need a change on the Pi. If it prints a name and a value, it shows up.
+
+### Getting in from outside
+
+The Pi was on the school network, which can't be reached from outside, and port forwarding wasn't an option. So I turned it around: the Pi opens an SSH connection to a public server and keeps it open. The server passes traffic back through that connection, to SSH on the Pi or to Node-RED.
+
+It logs in with keys instead of passwords, and starts as a systemd service that restarts when it drops. Without a terminal `ssh` quits right away, so it also needs a flag that tells it not to run a command. I wrote the setup down in a guide so my teammates could use it too.
+
+### A case that hangs
+
+The Pi had to go under the table, above a tub of water. I designed a case in Fusion 360 with vents, rails for zip ties and clips that snap onto a mounting rail. It took several prints before everything fitted.
+
+## What went wrong
+
+The script that had to survive everything stopped on the demo floor. I had to restart it by hand. I think the connection dropped and took the script down with it, but I never found out for sure.
+
+I had built it to handle an Arduino disappearing. Looking at it now, the rest is less protected: if the script itself stops, the only thing that brings it back is the service around it, and I had trouble getting those services to run reliably. The MQTT broker and Node-RED already ran in Docker containers, and that experience is why I started using Docker and Docker Compose much more.
+
+## What I learned
+
+- **Agree on the message, not the code.** "Name, colon, value" is all an Arduino has to send, and that was enough.
+- **Test the assumption before the sensor.** We had planned to control the shade with a UV sensor, until a teammate found that it measured nothing through a window. It became a light sensor.
+- **Handle the failure you didn't plan for.** I had thought about cables. I hadn't thought enough about the script itself.
 
 ## What's next
 
-If I were to enhance the project further, I would run all the services using Docker and Docker Compose instead of systemctl. I would also like to add more system monitoring, such as cameras and air control systems.
+I would run everything in Docker Compose, including my own script, so one file describes the whole Pi and restarts are handled in one place. After that I'd like to add cameras, and control over the air as well as the water.

@@ -15,18 +15,33 @@ describe('build output', () => {
   });
 });
 
+/** Slugs of posts that are still drafts. */
+const drafts = readdirSync('src/content/posts').filter((f) => /\.mdx?$/.test(f))
+  .filter((f) => /^draft:\s*true/m.test(readFileSync(`src/content/posts/${f}`, 'utf8')))
+  .map((f) => f.replace(/\.mdx?$/, ''));
+
 function allCss(): string {
   let css = '';
   if (existsSync('dist/_astro')) {
     for (const f of readdirSync('dist/_astro')) if (f.endsWith('.css')) css += readFileSync(`dist/_astro/${f}`, 'utf8');
   }
-  for (const m of dist('index.html').matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)) css += m[1];
+  for (const page of ['index.html', 'fields/game-dev/index.html']) for (const m of dist(page).matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)) css += m[1];
   return css;
 }
 
 describe('homepage', () => {
+  it('shows every published post on the tree', () => {
+    const ids = readdirSync('src/content/posts').filter((f) => /\.mdx?$/.test(f))
+      .filter((f) => !/^draft:\s*true/m.test(readFileSync(`src/content/posts/${f}`, 'utf8')))
+      .map((f) => f.replace(/\.mdx?$/, ''));
+    const linked = [...dist('index.html').matchAll(/<a class="node" href="\/posts\/([^/]+)\/"/g)].map((m) => m[1]);
+    expect(linked.sort()).toEqual(ids.sort());
+  });
+});
+
+describe('field page', () => {
   it('Active section comes before Finished', () => {
-    const html = dist('index.html');
+    const html = dist('fields/game-dev/index.html');
     const a = html.indexOf('data-status="active"');
     const f = html.indexOf('data-status="finished"');
     expect(a).toBeGreaterThan(-1);
@@ -34,7 +49,7 @@ describe('homepage', () => {
   });
 
   it('card edge colour matches status text', () => {
-    const html = dist('index.html');
+    const html = dist('fields/game-dev/index.html');
     const cards = [...html.matchAll(/<a class="pc"[^>]*style="--fc:var\(--(active|finished)\)"[\s\S]*?<\/a>/g)];
     expect(cards.length).toBeGreaterThan(0);
     for (const c of cards) {
@@ -43,7 +58,7 @@ describe('homepage', () => {
     }
   });
 
-  it('chips link to field pages', () => {
+  it('home page chips link to field pages', () => {
     expect(dist('index.html')).toMatch(/<a class="chip" href="\/fields\/game-dev\/" data-field="game-dev"/);
   });
 
@@ -72,8 +87,10 @@ describe('post page', () => {
   });
 
   it('draft posts have no route and are not on the homepage', () => {
-    expect(existsSync('dist/posts/sensiks-media-platform')).toBe(false);
-    expect(dist('index.html')).not.toContain('sensiks-media-platform');
+    for (const id of drafts) {
+      expect(existsSync(`dist/posts/${id}`), id).toBe(false);
+      expect(dist('index.html')).not.toContain(`/posts/${id}/`);
+    }
   });
 });
 
@@ -86,7 +103,7 @@ function htmlFiles(dir: string): string[] {
 describe('drafts', () => {
   it('no html file under dist mentions a draft post', () => {
     dist('index.html');
-    for (const f of htmlFiles('dist')) expect(readFileSync(f, 'utf8'), f).not.toContain('sensiks-media-platform');
+    for (const f of htmlFiles('dist')) for (const id of drafts) expect(readFileSync(f, 'utf8'), f).not.toContain(`/posts/${id}/`);
   });
 });
 

@@ -1,44 +1,94 @@
 ---
+import { Image } from 'astro:assets';
 import Base from '../layouts/Base.astro';
+import Gallery from '../components/mdx/Gallery.astro';
+import me from '../assets/about/portrait.jpg';
+import stripped from '../assets/about/r1-stripped.jpg';
+import front from '../assets/about/r1-front.jpg';
+import red from '../assets/about/r1-red-panels.jpg';
+import forest from '../assets/about/forest.jpg';
+import bench from '../assets/about/hike-bench.jpg';
+import rocks from '../assets/about/hike-rocks.jpg';
+import car from '../assets/about/car.jpg';
+import castle from '../assets/about/castle-window.jpg';
 ---
-<Base title="About" description="Developer based in Utrecht who thrives on challenges and continuous learning.">
+<Base title="About" description="Allan Vonk, developer in Utrecht. How I think, why I build things twice, and what I do when I'm not behind a keyboard.">
   <div class="wrap prose">
-    <h1>About Me</h1>
+    <div class="intro">
+      <div>
+        <h1>Hi, I'm Allan</h1>
+        <p>I live in Utrecht and I like finding out how things work. Usually that means building them myself: a planet you can walk around, a tree that grows from real measurements, a greenhouse that waters its own plants.</p>
+        <p>I started in game development at the Grafisch Lyceum Utrecht. Now I'm in my graduation year of Technical Computer Science at Hogeschool Utrecht, and I work as a student assistant on Honest Mirror, an app that helps students practise presenting.</p>
+      </div>
+      <Image src={me} alt="Allan in a knitted hat and scarf, pouring a hot drink from a thermos in a frosty forest" width={260} height={260} densities={[1, 2]} loading="eager" />
+    </div>
 
-    <h2>Background</h2>
-    <p>Based in Utrecht, I'm a developer who thrives on challenges and continuous learning. My adaptability and passion for technology drive me to excel in diverse projects.</p>
+    <h2>How I think</h2>
 
-    <h2>Approach to Development</h2>
-    <p>I excel when thrown into challenging projects, seeing them as opportunities for discovery and growth. My problem-solving method involves:</p>
-    <ul>
-      <li>Researching through hands-on trial and error</li>
-      <li>Tackling issues head-on as they arise</li>
-      <li>Balancing thorough research with practical implementation</li>
-    </ul>
+    <h3>I learn by building it</h3>
+    <p>I can read about something for a while, but I only understand it once I've made it. I wanted to know how games fake the ocean, so I <a href="/posts/gerstner-water/">built the waves</a> one piece of maths at a time. I'd rather start, get stuck and look up what I need than wait until I know everything.</p>
 
-    <h2>Professional Philosophy</h2>
-    <p>As a levelheaded and pragmatic developer, I:</p>
-    <ul>
-      <li>Communicate openly about challenges and mistakes</li>
-      <li>Focus on efficient problem-solving without unnecessary detours</li>
-      <li>Balance tried-and-true technologies with strategic adoption of new tech</li>
-    </ul>
+    <h3>The first version teaches me what to build</h3>
+    <p>A lot of my projects exist twice. My <a href="/posts/blueprint-parser/">blueprint parser</a> began as a strange idea with a game engine as a web server, and came back two years later as something completely different. My <a href="/posts/planet-generation/">planet</a> hit a wall, so I wrote down what was wrong with it and started over. I don't see that as wasted work. Without the first one I wouldn't have known what the second one needed.</p>
 
-    <h2>Beyond Coding</h2>
-    <ul>
-      <li>Motorcycle Enthusiast: Enjoy riding and exploring new routes</li>
-      <li>Fitness Advocate: Regular gym-goer, maintaining a healthy body and mind</li>
-      <li>Tech Explorer: Constantly learning new technologies and developing passion projects</li>
-    </ul>
+    <h3>I want to know why</h3>
+    <p>A result that looks right isn't enough for me. I want to be able to explain it. The shape of my <a href="/posts/tree-growth/">trees</a> is never drawn, it follows from light and growth. Even in a silly project like my <a href="/posts/music-persona-portrait/">music portraits</a>, you can ask why the person is wearing that jacket and get a real answer.</p>
 
-    <h2>Education</h2>
-    <ul>
-      <li>Currently in year 2 of Technical Computer Science at Hogeschool Utrecht</li>
-      <li>Diploma in Game Development from Grafisch Lyceum</li>
-    </ul>
+    <h3>I say what went wrong</h3>
+    <p>At the demo of our <a href="/posts/autonomous-greenhouse/">greenhouse</a>, my script stopped and I had to restart it by hand. That's in the post, because it's the part I learned the most from. I work the same way with other people: if something is broken or I made a mistake, I'd rather say so early.</p>
+
+    <h3>I stay practical</h3>
+    <p>I'm pretty levelheaded. I like trying new technology, but if something old and boring does the job, I'll use that. I also use AI tools a lot. On some projects I make the design and the decisions while the AI writes most of the code, and I say so when that's the case.</p>
+
+    <h3>I pivot</h3>
+    <p>I change course to make a situation work. That goes for work, for people and for myself. I don't like getting stuck in one way of thinking, so I try to see things from different perspectives and adapt to what fits best.</p>
+
+    <h2>Away from the keyboard</h2>
+
+    <h3>The R1</h3>
+    <p>I ride a 2005 Yamaha R1. I take it out with friends, but it's also simply how I get to school and work.</p>
+    <p>In August 2026 I crashed it. Most of the panels were destroyed, and some of the frame work too. I fixed it myself, and learned something about myself along the way: it doesn't really matter what the subject is. I just like figuring out how things work, and taking them apart to put it all back together.</p>
+    <Gallery images={[
+      { src: front, alt: 'The front of the black R1 without its fairing, with the forks, steering damper and loose wiring visible', caption: 'No face' },
+      { src: stripped, alt: 'The black R1 without its fairing, seat and tail panels, with the seat, a bowl of bolts and a toolbox next to it', caption: 'No seat, one bowl of bolts' },
+      { src: red, alt: 'The R1 in a garage with new red panels fitted, surrounded by tools and the old black parts', caption: 'Starting to look like a motorcycle again' },
+    ]} />
+    <video aria-label="The finished red R1 standing outside with its lights on" controls playsinline preload="none" width="1024" height="576" poster="/media/r1-running.jpg" src="/media/r1-running.mp4"></video>
+
+    <h3>A bag made of old jeans</h3>
+    <p>I recently picked up sewing. I hated throwing away jeans that had one small hole in them or didn't fit anymore, so I turned a pile of them into a weekend bag, based on a template I found online. It was my first project and the seams are not the best, but it's a bag.</p>
+
+    <h3>Hiking</h3>
+    <p>I like to get out and hike, and I enjoy it most with my friends.</p>
+    <Gallery images={[
+      { src: forest, alt: 'Two people seen from behind, walking through a sunlit autumn forest with mossy rocks', caption: 'The walking part' },
+      { src: rocks, alt: 'Allan with a backpack and scarf, standing between large mossy rocks', caption: 'The posing part' },
+      { src: bench, alt: 'Allan sitting on a high wooden bench between frosty spruce trees', caption: 'The sitting part' },
+    ]} />
+
+    <h3>Games, alone and with friends</h3>
+    <p>On my own I like sandbox games, such as Minecraft and RimWorld. With friends it can be almost anything: surviving together in ARK or Minecraft, or a few rounds of R.E.P.O. or Call of Duty.</p>
+
+    <h3>Thinking at the gym</h3>
+    <p>At the end of the day I often still have a lot of energy left, and a lot of thoughts to process. The gym takes care of both. While I train I think about the work I've done, the work that still needs doing, and how I'm going to do it.</p>
+
+    <p>And when none of those win, I'm probably working on one of the <a href="/">projects on this site</a>.</p>
+
+    <h2>What's next</h2>
+    <p>After I graduate I'd like to explore the world. I want to travel, and find new things to work on and new subjects that interest me, preferably in all sorts of directions. Most of all I want to learn things I never thought I could learn, or never thought I needed to.</p>
+    <Gallery images={[
+      { src: car, alt: 'Allan in a knitted hat and scarf, leaning against a small silver Mazda in front of wooded autumn hills', caption: 'Small car, big hills' },
+      { src: castle, alt: 'Allan holding the bars of a stone window, looking out over a lit-up town in a valley at dusk', caption: 'Planning my next move' },
+    ]} />
   </div>
 </Base>
 <style>
   .wrap { max-width: 760px; margin: 0 auto; padding: 28px 24px 80px; }
-  h1 { font-size: 32px; margin: 0 0 8px; color: var(--heading); }
+  h1 { font-size: 32px; line-height: 1.25; margin: 0 0 12px; color: var(--heading); }
+  .intro { display: grid; grid-template-columns: 1fr 260px; gap: 28px; align-items: start; }
+  .intro :global(img) { width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; }
+  @media (max-width: 640px) {
+    .intro { grid-template-columns: 1fr; gap: 8px; }
+    .intro :global(img) { max-width: 260px; order: -1; margin-bottom: 12px; }
+  }
 </style>

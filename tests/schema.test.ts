@@ -27,4 +27,9 @@ describe('post schema', () => {
   it('rejects bad type', () => {
     expect(schema.safeParse({ ...valid, type: 'hobby' }).success).toBe(false);
   });
+  it('takes started as year and month only', () => {
+    expect(schema.parse({ ...valid, started: '2022-07' }).started).toBe('2022-07');
+    expect(schema.safeParse({ ...valid, started: '2022-13' }).success).toBe(false);
+    expect(schema.safeParse({ ...valid, started: 'July 2022' }).success).toBe(false);
+  });
 });
